@@ -1,9 +1,9 @@
 <!-- maestro-intent v1
 version: 7
-ts: 2026-11-28T09:26:34-03:00
-head: 4ad080c34de098f3a56a11c03335aed3e47cbd0d
+ts: 2026-11-28T09:36:35-03:00
+head: 5ab2636b70b9007fed2882f139ff9b5baac8c86d
 author_session: desconhecido
-hash: c6bd1f7d
+hash: 9b1fb7c6
 -->
 # Direção — Maestro
 
@@ -76,6 +76,8 @@ gatilho e mantida fora do v1 como projeto próprio (decisão A do Capitão).
 - Instalação limpa, numa máquina sem nada da fábrica Vulcan, chega à primeira tarefa aceita em até 30 min, medido por teste de ponta a ponta num container limpo.
 - Uma tarefa de serviço que não é código (documento, planilha, relatório) é roteada para um fluxo próprio e aceita com o artefato como evidência, sem recibo de teste.
 - `maestro retro` mostra o custo em tokens por tarefa aceita, inteiro, por fluxo e por modelo.
+- Tarefa roda num gerente headless com contexto limpo: a conversa principal só despacha e recebe o relatório (até 20 linhas) e o artefato, nunca o transcrito do run.
+- O run carrega só a instrução que a tarefa nomeia, com teto de tokens; instrução acima do teto é recusada antes de lançar, nunca truncada em silêncio.
 
 ## Prioridades
 
@@ -118,5 +120,5 @@ Ordem de desempate: em qualquer colisão, vence a prioridade mais alta desta lis
 - Interceptar contatos de fim de sessão via hook Stop/SessionEnd — ~~fora do v1 (EPICS E17)~~ **dentro, por emenda v3 (2026-09-17, decisão do Capitão de 16/09):** o hook Stop já existe e está ligado desde S-2101; o gerente PERGUNTA por `director_ask` da Ponte e espera por `director_wait` no próprio turno; o hook nunca espera (`exit 0` sem stdout, NFR 50 ms); gatilho = socket presente E linha `[spock] aguardando:`. Continua fora: qualquer capacidade de o gerente mandar, e injeção acima do teto de 8000 B.
 - Importar código do fork pstack ou adotar seu ethos "ship the 80%" (EPICS E25).
 - Trocar o Legatus atual pelo Legatus vNext — adiado até o vNext se provar em uso (EPICS E21).
-- Os gerentes e o supervisor: vivem em repos próprios; o Maestro só garante suportar N sessões concorrentes sem se corromper (EPICS E26).
+- O supervisor e os gerentes do perfil `vulcan`: vivem em repos próprios (ponte-daemon); o Maestro só garante suportar N sessões concorrentes sem se corromper (EPICS E26). No perfil `standalone` o Maestro lança o gerente headless, uma tarefa por run (v7, decisão do Capitão, 2026-11-28).
 - Auditar o CONTEÚDO do INTENT: o CLI valida forma (seções, hash, versão), nunca julga o texto (EPICS E22).
