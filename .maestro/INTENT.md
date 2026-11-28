@@ -1,9 +1,9 @@
 <!-- maestro-intent v1
-version: 6
-ts: 2026-09-22T08:18:56-03:00
-head: e4bf7573395e31fab3f0091787a51e4ee5f9f2e6
+version: 7
+ts: 2026-11-28T09:26:34-03:00
+head: 4ad080c34de098f3a56a11c03335aed3e47cbd0d
 author_session: desconhecido
-hash: 31205cc5
+hash: c6bd1f7d
 -->
 # Direção — Maestro
 
@@ -13,17 +13,19 @@ hash: 31205cc5
 - O modelo principal tende a fazer tudo sozinho no contexto mais caro da sessão: um bugfix de uma linha consome o mesmo raciocínio premium que uma decisão de arquitetura (README "The problem"; ADR-004).
 - Cada tarefa custava 1–2 intervenções de roteamento que deveriam ser automáticas — "faz via subagentes", lembrar do plano, lembrar de QA e review (PROJECT_BRIEF §1).
 - Sessão nova re-varre o repo do zero: não havia estado situacional herdável entre sessões (README "Situational awareness"; EPICS E8).
+- O Maestro só servia ao desenvolvimento e à máquina do Capitão: instalar fora da fábrica Vulcan (sem Ponte, herdr, Spock) e usar para trabalho que não é código, como automatizar serviço de consultoria, não tinha caminho (decisão do Capitão, 2026-11-28).
 - A direção do projeto vivia só na cabeça do Capitão, sem versão — um plano aprovado contra uma direção já mudada seguia como se nada tivesse mudado (EPICS E22).
 - O sistema registrava a APOSTA (agentes declarados, ordem, recibo `exit=0`) e a tratava como execução: nenhum hook via o disparo real de um subagente, e `maestro evidence --record -- true` produzia recibo válido sem provar nada (ADR-010; EPICS E23).
 
 ## Público
 
-- Persona primária única: Romulo — analista sênior de infra de TI, construtor solo de um portfólio SaaS multi-projeto; usuário, comprador e sponsor são a mesma pessoa (PROJECT_BRIEF §2).
+- Dono de instância: qualquer pessoa que instala o Maestro na própria máquina e conta Claude, para desenvolvimento ou para qualquer serviço (relatório, documento, planilha, rotina de consultoria). Cada instância tem um dono só. Primeiro caso fora do Capitão: o irmão dele, consultor, na instância dele (decisão do Capitão, 2026-11-28).
+- Romulo, o Capitão: dono do projeto e da direção; a fábrica Vulcan é um perfil opcional da instância dele (PROJECT_BRIEF §2).
 - Acompanha sessões pelo telefone com RC ativado: os gates humanos (plano, ship) e o report ao Legatus existem para esse modo de uso (PROJECT_BRIEF §2; EPICS E21).
 - Sem personas secundárias na v1; single-user "para sempre na v1", e multi-usuário é assunto de fase 2 (PROJECT_BRIEF §2; ADR-005; ADR-006).
-- NÃO é para equipes, multi-tenant, nem para terceiros operando o roteamento (ADR-006).
+- NÃO é para equipes nem multi-tenant: duas pessoas são duas instâncias, nunca uma instância compartilhada (ADR-006).
 - NÃO é para a IA decidir gate estrutural, injeção ou kill-switch — esses são do humano ou do hook determinístico; à IA cabe interpretar intenção → workflow/modo/modelo (PROJECT_BRIEF "AI Opportunity Map"; ADR-002).
-- Adotante externo NÃO é público-alvo: o repo é público no GitHub sob MIT, e repo aberto não é compromisso de suporte a terceiro (decisão do Capitão, 2026-09-10).
+- O repo é público sob MIT e a instalação limpa é compromisso: funciona sem nada da fábrica Vulcan (decisão do Capitão, 2026-11-28); substitui a decisão de 2026-09-10 que excluía adotante externo.
 
 ## Resultado
 
@@ -69,6 +71,12 @@ medido. Nada de estimativa: tudo sai do log real, da suíte ou do próprio CLI.
 **O que fica aberto, e por decisão, não por esquecimento:** a Fase 2, destravada pelo
 gatilho e mantida fora do v1 como projeto próprio (decisão A do Capitão).
 
+### Instância própria e serviço que não é código (v7, decisão do Capitão, 2026-11-28)
+
+- Instalação limpa, numa máquina sem nada da fábrica Vulcan, chega à primeira tarefa aceita em até 30 min, medido por teste de ponta a ponta num container limpo.
+- Uma tarefa de serviço que não é código (documento, planilha, relatório) é roteada para um fluxo próprio e aceita com o artefato como evidência, sem recibo de teste.
+- `maestro retro` mostra o custo em tokens por tarefa aceita, inteiro, por fluxo e por modelo.
+
 ## Prioridades
 
 Ordem de desempate: em qualquer colisão, vence a prioridade mais alta desta lista.
@@ -93,7 +101,8 @@ Ordem de desempate: em qualquer colisão, vence a prioridade mais alta desta lis
 - Memória em supermemory (cloud) fica ACEITA por escrito, contra o "tudo local" do PROJECT_BRIEF §7: o conflito é consciente e mora aqui, na direção, não escondido num ADR (ADR-007; decisão do Capitão, 2026-09-10).
 - Distribuição é plugin local do Claude Code; marketplace e QM são fase 2, e só depois do gatilho (ADR-001; decisão do Capitão, 2026-09-10).
 - Autoproteção do gate: mesmo com record válido, edições a `.claude/`, `.github/workflows/`, `hooks/`, `bin/`, `src/`, `agents/`, `config/routing-table.yaml` e `.claude-plugin/` seguem bloqueadas; `maestro consent` levanta a denylist só para DADOS (routing table, roster), nunca para a máquina (ADR-003 v1.2). Exceção nomeada e estreita dentro de `agents/`: só os dois campos de frontmatter `effort` (`baixo|alto`) e `omitClaudeMd` (`true|false`) abrem, e só por equivalência-por-remoção (o resto do diff tem de ser byte-idêntico); todo o resto de `agents/` — nome, corpo, `model`, `description`, `tools`, terceira chave — segue barrado como antes. Decisão do Capitão `01M325GBZFYMNFV9A44KJTYMSJ`, 2026-09-22.
-- Single-user na v1: sem auth própria, a superfície é a da máquina e da conta Claude (ADR-005).
+- Single-user por instância: sem auth própria, a superfície é a da máquina e da conta Claude do dono (ADR-005).
+- Ponte, herdr, Spock, diretoria e Conformador são o perfil `vulcan`: ausentes, o Maestro degrada calado para o fluxo local, nunca erra nem pede a peça.
 - Sessões concorrentes na mesma máquina não corrompem a política uma da outra — cada sessão lê e escreve a sua, escopada (EPICS E26/S-2601; CHANGELOG v1.15.1).
 
 ## Fora de escopo
@@ -102,7 +111,7 @@ Ordem de desempate: em qualquer colisão, vence a prioridade mais alta desta lis
 - Fork ou reescrita dos packs upstream (superpowers, gstack): vendorizados, customização só na camada Maestro (PROJECT_BRIEF §4; CLAUDE.md).
 - Camada MCP dinâmica `activate(domínio, projeto)` — fase 2, módulo do orchestrator, atrás do mesmo gatilho, que já disparou; segue fora do v1 pela mesma decisão A (PROJECT_BRIEF §4).
 - Task-observer embutido e auto-evolução de skills em runtime — o aprendizado é sempre em lote (PROJECT_BRIEF §4; README "The learning loop").
-- Suporte a adotante externo: issue, compatibilidade e documentação de terceiro não são obrigação do projeto, mesmo com o repo público sob MIT (decisão do Capitão, 2026-09-10).
+- Suporte com prazo a terceiro: issue de terceiro é insumo, não compromisso de resposta; a instalação limpa e a documentação de primeiros passos são compromisso (v7).
 - Classificador de intenção dedicado em Haiku (latência + custo + infra) e roteamento por regex/keywords (é a rigidez que motivou o projeto) — ambos rejeitados (ADR-002).
 - Bloquear edição direta incondicionalmente — rejeitado pelo usuário no G0 (ADR-003).
 - Split de `bin/maestro` e `src/cli.ts` em núcleo + adaptadores (E24) — só depois de E23 provado em uso por ≥1 semana; refatorar antes é mover código sem evidência de fronteira (EPICS E24).
