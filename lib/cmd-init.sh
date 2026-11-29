@@ -6,7 +6,8 @@
 # resto tem padrão. Cria, sem sobrescrever nada que já exista:
 #   - a configuração mínima da máquina em $MAESTRO_HOME (config.yaml, logs/, sessions/);
 #   - dentro de um diretório de projeto, `.maestro/INTENT.md` de modelo, com as
-#     seis seções preenchidas por padrão, que `maestro intent --check` aceita.
+#     seis seções preenchidas por padrão, que `maestro intent --check` aceita;
+#   - `.maestro/project.yaml` com `project_type: <tipo>`, que o gate lê (wish #77).
 # Fora de projeto (diretório = $HOME), só a configuração da máquina.
 # Sourced por bin/maestro via _init_lib_load, depois de core-intent.sh e
 # cmd-intent.sh (usa _intent_file, _intent_write_v1 e _intent_action_report).
@@ -129,6 +130,10 @@ cmd_init() { # wish #75: pergunta tipo e nome; cria ~/.maestro e .maestro/INTENT
   local bt="${f%/*}/.INTENT.body.$$"
   _init_intent_body "$tipo" "$nome" "$bt"
   _intent_write_v1 "$proj" "$sid" "$f" "$bt"
+  # wish #77: o tipo que o gate lê (servico abre documento e planilha sem decisão)
+  local pt="${f%/*}/project.yaml"
+  [[ -e "$pt" ]] || printf '# maestro — tipo do projeto (codigo|servico), lido pelo gate\nproject_type: %s\n' \
+    "$tipo" > "$pt" || die env "falha ao gravar $pt" "cheque permissões" 2
   log_event intent ${sid:+session_id="$sid"} n=1 via=manual
   printf 'projeto: %s criado (v1, tipo %s)\n' "$f" "$tipo"
   _intent_action_report check "$f" || :

@@ -383,6 +383,8 @@ GATE_MODE="${MAESTRO_GATE_MODE-warn}"
 [[ "$GATE_MODE" == "warn" || "$GATE_MODE" == "block" ]] || GATE_MODE="warn"
 ALLOW_EXT="${MAESTRO_GATE_ALLOW_EXT-}"
 ALLOW_PATHS="${MAESTRO_GATE_ALLOW_PATHS-}"
+# Projeto de serviço (wish #77): política antiga, sem a lista, vale a de código.
+ALLOW_EXT_SERVICO="${MAESTRO_GATE_ALLOW_EXT_SERVICO-$ALLOW_EXT}"
 # Defaults conservadores para o caso de a policy não ter sido compilada ainda.
 # paths = universais (qualquer projeto); self = só ancorados no plugin root.
 DENY_PATHS="${MAESTRO_GATE_DENY_PATHS-.claude/ .github/workflows/}"
@@ -738,6 +740,19 @@ fi
 # Extensão OU caminho: `.md` em qualquer lugar, mais tudo sob os caminhos
 # permitidos. A allowlist de extensões é estreita de propósito (review P1-3:
 # .json/.yaml/.toml não são "não-código" — package.json tem `scripts`).
+# Projeto de serviço (wish #77, INTENT v7): `project_type: servico` em
+# `.maestro/project.yaml` (gravado pelo `maestro init`) troca só a lista de
+# extensões; a denylist (3) já valeu antes. Leitura por builtin, no máximo 20
+# linhas, sem fork. Tipo ausente ou desconhecido = codigo.
+if [[ -n "$PROJ" && -f "$PROJ/.maestro/project.yaml" ]]; then
+  _gate_n=0
+  while (( _gate_n++ < 20 )) && IFS= read -r _gate_l; do
+    if [[ "$_gate_l" =~ ^project_type:[[:space:]]*([a-z]+)[[:space:]]*(#.*)?$ ]]; then
+      [[ "${BASH_REMATCH[1]}" == servico ]] && ALLOW_EXT="$ALLOW_EXT_SERVICO"
+      break
+    fi
+  done 2>/dev/null < "$PROJ/.maestro/project.yaml"
+fi
 if _gate_ext_match "$EXT" "$ALLOW_EXT" || _gate_prefix_match "$REL" "$ALLOW_PATHS"; then
   exit 0
 fi

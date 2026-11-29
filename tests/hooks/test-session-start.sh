@@ -122,8 +122,9 @@ if [[ -f "$POL" ]]; then
     && ok "cabeçalho no formato do contrato" || bad "cabeçalho no formato do contrato"
   n=$(grep -c '^MAESTRO_' "$POL")
   # 7ª variável: MAESTRO_GATE_ORDER_FROZEN (E15/S-1504); 8ª e 9ª:
-  # MAESTRO_GATE_DOMAIN_{SECURITY,INFRASTRUCTURE}_RE (E28, domains.*.paths)
-  [[ "$n" -eq 9 ]] && ok "exatamente 9 variáveis" || bad "exatamente 9 variáveis (achou $n)"
+  # MAESTRO_GATE_DOMAIN_{SECURITY,INFRASTRUCTURE}_RE (E28, domains.*.paths); 10ª:
+  # MAESTRO_GATE_ALLOW_EXT_SERVICO (wish #77)
+  [[ "$n" -eq 10 ]] && ok "exatamente 10 variáveis" || bad "exatamente 10 variáveis (achou $n)"
   # sourceável pelo GATE, sem efeito colateral
   # E24/006: este bloco PROMETIA comparar com config/routing-table.yaml e
   # comparava com um LITERAL — uma cópia congelada do arquivo. Nunca verificou a
@@ -143,6 +144,7 @@ if [[ -f "$POL" ]]; then
       }' "$REPO/config/routing-table.yaml"
   }
   EXP_EXT=$(_rt_list extensions allowlist)
+  EXP_SEXT=$(_rt_list servico_extensions allowlist)
   EXP_ALLOW=$(_rt_list paths allowlist)
   EXP_DENY=$(_rt_list paths denylist)
   EXP_SELF=$(_rt_list self_paths denylist)
@@ -154,6 +156,10 @@ if [[ -f "$POL" ]]; then
     # Fase 1 encerrada (decisão 01M5NMF64W): a tabela real está em block
     [[ "$MAESTRO_GATE_MODE" == "block" ]] || { echo "mode=$MAESTRO_GATE_MODE" >&2; exit 1; }
     [[ "$MAESTRO_GATE_ALLOW_EXT" == "$EXP_EXT" ]] || { echo "ext=$MAESTRO_GATE_ALLOW_EXT esperado=$EXP_EXT" >&2; exit 1; }
+    # wish #77: codigo fica byte a byte; servico ganha a lista própria
+    [[ "$MAESTRO_GATE_ALLOW_EXT" == ".md .txt" ]] || { echo "ext mudou: $MAESTRO_GATE_ALLOW_EXT" >&2; exit 1; }
+    [[ "$MAESTRO_GATE_ALLOW_EXT_SERVICO" == ".docx .xlsx .csv .pptx .pdf .json .md .txt" && "$EXP_SEXT" == "$MAESTRO_GATE_ALLOW_EXT_SERVICO" ]] \
+      || { echo "sext=$MAESTRO_GATE_ALLOW_EXT_SERVICO esperado=$EXP_SEXT" >&2; exit 1; }
     [[ "$MAESTRO_GATE_ALLOW_PATHS" == "$EXP_ALLOW" ]] || { echo "allow=$MAESTRO_GATE_ALLOW_PATHS esperado=$EXP_ALLOW" >&2; exit 1; }
     # duas classes: universais (qualquer projeto) x autoproteção (só sob o plugin root)
     [[ "$MAESTRO_GATE_DENY_PATHS" == "$EXP_DENY" ]] \

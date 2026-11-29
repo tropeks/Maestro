@@ -9,6 +9,9 @@ gate:
                         # Reversão = esta linha de volta a warn (aval humano).
   allowlist:            # não-código de verdade: passa sem decision record
     extensions: [.md, .txt]
+    # projeto `project_type: servico` (.maestro/project.yaml, wish #77, INTENT v7):
+    # documento e planilha são a entrega, não código. Só troca as extensões.
+    servico_extensions: [.docx, .xlsx, .csv, .pptx, .pdf, .json, .md, .txt]
     paths: [.maestro/, docs/]
   denylist:             # block SEMPRE, mesmo com decisão registrada (ADR-003 v1.1)
     # UNIVERSAIS: perigosos em qualquer projeto. `.claude/` guarda o registro de
