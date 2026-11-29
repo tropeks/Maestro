@@ -26,6 +26,12 @@
 # trunca. `--dry-run` mostra arquivo, bytes e tokens sem lançar nada.
 # `--sem-claude-usuario` (ou MAESTRO_RUN_SEM_USUARIO=1) passa
 # `--setting-sources project,local`: o run não herda ~/.claude (docs/PRIMEIROS-PASSOS.md).
+#
+# Despacho pela conversa principal (wish tropeks/Maestro#83): `/tarefa` chama
+# `maestro run --tarefa <nome> --fluxo <f> --pronto <critério> [--instrucoes a.md,b.md]
+# -- <descrição>`, que escreve .maestro/tarefas/<nome>.md e lança o run. O aviso de
+# fim é do hook UserPromptSubmit (uma linha, bash puro). `--despacho` diz ligado ou
+# desligado: MAESTRO_OFF=1, MAESTRO_DESPACHO=0 ou `despacho=0` no run.conf desligam.
 
 _run_proj() { # diretório do projeto: raiz git do cwd, senão o cwd
   git rev-parse --show-toplevel 2>/dev/null || pwd
@@ -265,6 +271,51 @@ _run_lancar() { # [--dry-run] [--sem-claude-usuario] <tarefa> — cria o run em 
   printf '%s\n' "$id"
 }
 
+_RUN_FLUXOS='fix feature refactor ship audit verify codereview custom'
+
+_run_despacho() { # sai 0 e imprime ligado|desligado (nunca erro: desligado é o fluxo de hoje)
+  local proj; proj=$(_run_proj)
+  if [[ "${MAESTRO_OFF:-0}" == 1 || "${MAESTRO_DESPACHO:-1}" == 0 ]] \
+     || { [[ -f "$proj/.maestro/run.conf" ]] && grep -qx 'despacho=0' "$proj/.maestro/run.conf"; }; then
+    printf 'desligado\n'
+  else
+    printf 'ligado\n'
+  fi
+}
+
+_run_nova() { # <nome> --fluxo F --pronto T [--instrucoes a.md,b.md] [--] <descrição...>
+  local nome="${1:-}" fluxo="" pronto="" instr="" proj f
+  [[ "$nome" =~ ^[a-z0-9][a-z0-9-]{0,47}$ ]] \
+    || die validation "nome de tarefa inválido '$nome' (a-z, 0-9 e -, até 48)" "maestro run --help" 1
+  shift
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --fluxo) fluxo="${2:-}"; shift 2 || shift ;;
+      --pronto) pronto="${2:-}"; shift 2 || shift ;;
+      --instrucoes) instr="${2:-}"; shift 2 || shift ;;
+      --) shift; break ;;
+      -*) die validation "opção desconhecida '$1'" "maestro run --help" 1 ;;
+      *) break ;;
+    esac
+  done
+  [[ " $_RUN_FLUXOS " == *" $fluxo "* && -n "$fluxo" ]] \
+    || die validation "--fluxo tem de ser um de: $_RUN_FLUXOS" "maestro run --help" 1
+  [[ -n "${pronto//[[:space:]]/}" ]] || die validation "falta --pronto (critério de pronto)" "maestro run --help" 1
+  [[ $# -gt 0 && -n "${*//[[:space:]]/}" ]] || die validation "falta a descrição da tarefa" "maestro run --help" 1
+  [[ "$pronto" != *$'\n'* ]] || die validation "--pronto é uma linha só" "maestro run --help" 1
+  proj=$(_run_proj); f="$proj/.maestro/tarefas/$nome.md"
+  [[ ! -e "$f" ]] || die validation "a tarefa $nome já existe em .maestro/tarefas/" "escolha outro nome ou rode: maestro run $nome" 1
+  mkdir -p "$proj/.maestro/tarefas" || die env "não consigo criar .maestro/tarefas" "cheque permissões do projeto" 2
+  {
+    printf '# Tarefa: %s\n\n' "$nome"
+    printf 'fluxo: %s\n' "$fluxo"
+    [[ -n "$instr" ]] && printf 'instrucoes: [%s]\n' "$instr"
+    printf 'pronto: %s\n\n' "$pronto"
+    printf '%s\n' "$*"
+  } > "$f.tmp.$$" && mv -f "$f.tmp.$$" "$f"
+  _run_lancar "$nome"
+}
+
 _run_status() {
   local raiz d n=0
   raiz="$(_run_proj)/.maestro/runs"
@@ -286,7 +337,12 @@ cmd_run() {
       [[ -f "$f" ]] || die validation "run '$id' sem relatório (ainda na fila ou rodando?)" "maestro run --status" 1
       cat "$f" ;;
     --_executar) _run_executar "${2:?}" ;;
-    ""|-h|--help) printf 'maestro run [--dry-run] [--sem-claude-usuario] <tarefa> | --status | --relatorio <id>\n' ;;
+    --despacho) _run_despacho ;;
+    --tarefa) shift; _run_nova "$@" ;;
+    ""|-h|--help)
+      printf 'maestro run [--dry-run] [--sem-claude-usuario] <tarefa> | --status | --relatorio <id>\n'
+      printf 'maestro run --tarefa <nome> --fluxo <f> --pronto <critério> [--instrucoes a.md,b.md] -- <descrição>\n'
+      printf 'maestro run --despacho   (ligado|desligado)\n' ;;
     --dry-run|--sem-claude-usuario|--) _run_lancar "$@" ;;
     -*) die validation "opção desconhecida '$1'" "maestro run --help" 1 ;;
     *) _run_lancar "$@" ;;

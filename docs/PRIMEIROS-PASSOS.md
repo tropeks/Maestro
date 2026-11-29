@@ -71,3 +71,30 @@ habilitado ali (plugins, hooks e MCP do usuário). O `CLAUDE.md` e o `.claude/se
 projeto continuam. Ressalva: o Maestro confere que a flag vai ao `claude`; que o Claude Code deixe
 de ler o `CLAUDE.md` do usuário com ela é o comportamento documentado da opção, não um teste desta
 suíte.
+
+## Despachar pela conversa: `/tarefa`
+
+Na conversa principal, `/tarefa <descrição>` (comando do plugin, `commands/tarefa.md`) faz a
+conversa só despachar: ela escolhe nome, fluxo, instruções e critério de pronto e roda
+
+```
+maestro run --tarefa <nome> --fluxo <fluxo> --pronto "<critério>" [--instrucoes a.md,b.md] -- <descrição>
+```
+
+que grava `.maestro/tarefas/<nome>.md` (linhas `fluxo:`, `instrucoes:`, `pronto:` e a descrição) e
+lança o run. Nome repetido, fluxo fora de `fix feature refactor ship audit verify codereview custom`
+ou critério vazio são recusados antes de gravar.
+
+Quando o run termina, o **próximo prompt** recebe uma linha só, posta pelo hook `UserPromptSubmit`
+(bash puro, até 200 bytes):
+
+```
+[maestro] run <id> · ok · relatório: .maestro/runs/<id>/relatorio.md (leia só se o dono pedir)
+```
+
+Cada run é avisado uma vez, o mais antigo primeiro. A conversa só lê o relatório quando o dono pede
+ou quando o estado não é `ok`.
+
+Desligar: `MAESTRO_OFF=1`, `MAESTRO_DESPACHO=0` ou `despacho=0` em `.maestro/run.conf`. Desligado,
+o hook não avisa (o aviso pendente sai quando religar), `maestro run --despacho` diz `desligado` e
+`/tarefa` faz a tarefa na própria conversa, como antes.
