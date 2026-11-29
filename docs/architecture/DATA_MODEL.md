@@ -494,6 +494,22 @@ cmd=domain_<status>|domain_expired|domain_path`. Política do gate (`gate-policy
 `domains.<d>.paths` compiladas pelo session-start em ERE (mesma semântica do decide).
 `# classification: confidential` (alvos e efeitos revelam estrutura do projeto).
 
+#### Emenda (tropeks/Maestro#78, 2026-11-29) — custo da tarefa no desfecho: `tokens`, `model`, `order`
+
+INTENT v7, Resultado: `maestro retro` mostra o custo em tokens por tarefa aceita. Três campos
+opcionais que só existem com `outcome` presente (custo órfão é erro de schema, como `suite`):
+
+| campo | tipo | validação |
+|---|---|---|
+| `tokens` | inteiro ≥0 | `type == "number" and . == floor` — fração reprova no doctor (float em custo é proibido) |
+| `model` | enum | `haiku \| sonnet \| opus` |
+| `order` | inteiro ≥1 | o id da ordem da tarefa |
+
+`maestro outcome` grava os três (`--tokens/--model/--order`); sem `--tokens`, mede do transcrito
+pela mesma função do recibo (ordem 067), e falha é ausência, nunca 0. Last-wins: desfecho sem o
+campo apaga o do anterior. O evento `outcome` do log leva `workflow`, `tokens`, `model` e `n` (=
+`order`), porque o record expira em 4h e o retro lê o log.
+
 ### 4. Log — `~/.maestro/logs/routing.jsonl` (append-only)
 
 Uma linha por evento. Hooks emitem SOMENTE o vocabulário fechado via `log_event` do
@@ -678,6 +694,8 @@ por uma checagem explícita de `*/*` no `log_event`.
 | `phase` | `^(planned\|started\|received\|accepted)$` | E23a |
 | `channel` | `^(stable\|main)$` | E23c |
 | `axis` | `^(mode\|agents\|workflow)$` | ordem 030 |
+| `tokens` | `^[0-9]{1,12}$` | Maestro#78 (`outcome`: tokens inteiros da tarefa) |
+| `model` | `^(haiku\|sonnet\|opus)$` | Maestro#78 (`outcome`) |
 | `n_lacunas` | `^[0-9]{1,9}$` | ordem 048 (`conform`) |
 | `familias` | `none` ou lista CSV das 6 famílias (`intent,yaml,frescor,ordens,daemon,claude-md`) | ordem 048 (`conform`) |
 | `rc` | `^[01]$` | ordem 048 (`conform`) |

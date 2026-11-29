@@ -46,7 +46,7 @@ MAESTRO_TTL_SECONDS="${MAESTRO_TTL_SECONDS:-14400}"
 
 EXPECTED_EVENTS=(SessionStart PreToolUse PostToolUse UserPromptSubmit SessionEnd Stop SubagentStop)   # S-1811 SessionEnd · S-2101 Stop · S-2301 SubagentStop
 EXPECTED_MATCHER_TOOLS=(Edit Write MultiEdit)
-RECORD_FIELDS='session_id ts expires_at workflow mode agents reason wtree outcome outcome_ts suite suite_evidence budget depth profile brief flags delegation_proof verifications kill_reason fronts measures domain'
+RECORD_FIELDS='session_id ts expires_at workflow mode agents reason wtree outcome outcome_ts suite suite_evidence budget depth profile brief flags delegation_proof verifications kill_reason fronts measures domain tokens model order'
 
 usage() {
   cat <<'U'
@@ -92,6 +92,7 @@ maestro <comando>
                   TTL 1min–4h — dados na denylist ou infra no guarda; nunca hooks/bin/src,
                   nunca destruição de dados (ops não cobre rm -rf/force push/DROP)
   outcome         desfecho da decisão (E10): accepted|rework|reverted|killed [--suite pass|fail]
+                  [--tokens N] [--model haiku|sonnet|opus] [--order N] (custo da tarefa, Maestro#78)
                   killed (E25) = decidimos NÃO construir isto — EXIGE --reason "<por quê>"
                   (≤120, truncado com aviso), recusa --suite e não passa pelos gates abaixo
                   accepted em mode subagent|multi EXIGE prova de delegação (E23a): ≥1

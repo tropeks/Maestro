@@ -421,6 +421,13 @@ maestro-decide --session <session_id>          # OBRIGATÓRIO — valor injetado
   foi descartado — ou o `interrogate` está aprovando tudo, ou o descarte não está sendo
   registrado. A linha `-- desfechos:` não muda: ela já agrupa por `.outcome` e passa a
   mostrar `killed: N` sozinha.
+  **Emenda Maestro#78 (2026-11-29):** `outcome` aceita `[--tokens N] [--model
+  haiku|sonnet|opus] [--order N]` (inteiros; fora disso, exit 1) e o retro ganha a linha
+  `-- custo por tarefa aceita: A aceita(s), média T tokens · por fluxo: … · por modelo: … ·
+  não aceitas somadas: K · sem aceita depois: P`. A tentativa não aceita (killed, rework,
+  reverted) da mesma ordem soma na aceita seguinte; sem ordem, ou sem aceita depois, fica em
+  `sem aceita depois`. Médias inteiras, divisão para baixo. Sem aceite medido na janela, a
+  linha diz `sem dado` (nunca 0) e conta os aceites sem medida.
 
 
 ### `maestro docs` (E16)

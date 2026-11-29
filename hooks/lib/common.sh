@@ -156,8 +156,7 @@ _maestro_set_key_regex() {
     outcome)    _maestro_re='^(accepted|rework|reverted|killed)$' ;;   # E25/S-2501: descartar é desfecho
     suite)      _maestro_re='^(pass|fail)$' ;;
     cap)        _maestro_re='^(steps|minutes)$' ;;
-    n)          _maestro_re='^[0-9]{1,9}$' ;;
-    flags_n)    _maestro_re='^[0-9]{1,9}$' ;;
+    n|flags_n|n_lacunas) _maestro_re='^[0-9]{1,9}$' ;;   # flags_n: E17 · n_lacunas: ordem 048 (conform)
     approach)   _maestro_re='^(yes|no)$' ;;
     from)       _maestro_re='^[0-9]+(\.[0-9]+){1,3}$' ;;   # E19: versão do plugin
     to)         _maestro_re='^[0-9]+(\.[0-9]+){1,3}$' ;;
@@ -165,10 +164,11 @@ _maestro_set_key_regex() {
     decided)    _maestro_re='^(yes|no)$' ;;   # session_end: havia decision record?
     settled)    _maestro_re='^(yes|no)$' ;;   # session_end: havia desfecho registrado?
     phase)      _maestro_re='^(planned|started|received|accepted)$' ;;   # E23a: funil de delegação
-    n_lacunas)  _maestro_re='^[0-9]{1,9}$' ;;   # ordem 048: conform — nº de lacunas
     familias)   _maestro_re='^(none|(intent|yaml|frescor|ordens|daemon|claude-md)(,(intent|yaml|frescor|ordens|daemon|claude-md))*)$' ;;
     rc)         _maestro_re='^[01]$' ;;   # ordem 048: conform — 0 conforme, 1 com lacunas
     channel)    _maestro_re='^(stable|main)$' ;;   # E23c: canal do auto-update
+    tokens)     _maestro_re='^[0-9]{1,12}$' ;;   # Maestro#78: tokens INTEIROS do desfecho (custo por tarefa aceita)
+    model)      _maestro_re='^(haiku|sonnet|opus)$' ;;   # Maestro#78: o modelo que fez a tarefa
     *)          _maestro_re=""; return 1 ;;
   esac
   return 0
