@@ -230,7 +230,8 @@ claude   # inside Claude Code:
 # /plugin install maestro@maestro
 ```
 
-Runtime dependencies: `bash`, `jq`, `flock` (hooks) and [Bun](https://bun.sh) (CLI).
+Runtime dependencies: `bash`, `jq`, `flock` (hooks) and [Bun](https://bun.sh) (CLI), plus an `awk`
+with regex intervals (`gawk`; Debian 12's `mawk` 1.3.4 20200120 is too old).
 The hooks never invoke Bun — if Bun disappears, the CLI degrades with a message
 citing the last `doctor` run; the rails stay up.
 
@@ -283,6 +284,18 @@ and consents never leave the machine.
 bin/maestro doctor        # 31 checks; --ci for pipelines
 bash tests/run-all.sh     # full suite: 1075 assertions, hermetic
 ```
+
+Clean install, end to end, in a fresh Debian container (needs Docker; 30 min ceiling):
+
+```bash
+bash tests/e2e/instalacao-limpa.sh   # prints tempo_total_s=N; exit 1 on failure or over 1800 s
+```
+
+It installs the dependencies, clones the repo, installs the plugin, runs `maestro doctor` and
+takes an example order to acceptance. Nothing from your `$HOME` goes in. The Claude session step
+runs only with `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN` set; without it, it is skipped with
+a warning. Behind a proxy: `MAESTRO_E2E_DOCKER_ARGS="--network host" MAESTRO_E2E_CA=<bundle.pem>`.
+Wiring it into CI is a separate wish (it touches `.github/`).
 
 The `doctor` doesn't trust — it measures: it runs the injection hook for real and
 counts the bytes; compares resolved bindings against the previous run's snapshot

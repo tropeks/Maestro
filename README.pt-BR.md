@@ -201,7 +201,8 @@ claude   # dentro do Claude Code:
 # /plugin install maestro@maestro
 ```
 
-Dependências de runtime: `bash`, `jq`, `flock` (hooks) e [Bun](https://bun.sh) (CLI).
+Dependências de runtime: `bash`, `jq`, `flock` (hooks) e [Bun](https://bun.sh) (CLI), mais um `awk`
+com intervalo de regex (`gawk`; o `mawk` 1.3.4 20200120 do Debian 12 é velho demais).
 Os hooks nunca invocam Bun — se o Bun sumir, o CLI degrada com mensagem citando o
 último `doctor`; os trilhos continuam de pé.
 
@@ -248,6 +249,18 @@ consentimentos nunca saem da máquina.
 bin/maestro doctor        # 31 checagens; --ci para pipeline
 bash tests/run-all.sh     # suíte completa: 1075 asserções, hermética
 ```
+
+Instalação limpa, de ponta a ponta, num container Debian novo (precisa de Docker; teto de 30 min):
+
+```bash
+bash tests/e2e/instalacao-limpa.sh   # imprime tempo_total_s=N; exit 1 se falhar ou passar de 1800 s
+```
+
+Ele instala as dependências, clona o repo, instala o plugin, roda `maestro doctor` e leva uma ordem
+de exemplo até o aceite. Nada do seu `$HOME` entra. O passo da sessão do Claude só roda com
+`ANTHROPIC_API_KEY` ou `CLAUDE_CODE_OAUTH_TOKEN`; sem eles, é pulado com aviso. Atrás de proxy:
+`MAESTRO_E2E_DOCKER_ARGS="--network host" MAESTRO_E2E_CA=<bundle.pem>`. Ligar na CI é wish própria
+(toca `.github/`).
 
 O `doctor` não confia — mede: roda o hook de injeção de verdade e conta os bytes;
 compara os bindings resolvidos contra o snapshot da última rodada
