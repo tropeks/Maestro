@@ -10,9 +10,6 @@ table, and a roster of cost-tiered agents.
 
 *Leia em [português](README.pt-BR.md). Internal docs (`docs/`) are in pt-BR.*
 
-**New here? Start with [Getting started](docs/GETTING-STARTED.md)**: install, `maestro init`, your
-first task, the retro and how to turn it off.
-
 > **Philosophy:** deterministic rails, AI at the edges. Hooks guarantee **THAT** a
 > routing decision happens; the session's Claude decides **WHAT** to do, guided by
 > the table. No LLM on the critical path, no network on the critical path, no

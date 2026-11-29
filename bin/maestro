@@ -51,7 +51,7 @@ RECORD_FIELDS='session_id ts expires_at workflow mode agents reason wtree outcom
 usage() {
   cat <<'U'
 maestro <comando>
-  init            primeiros passos (docs/PRIMEIROS-PASSOS.md): pergunta o tipo (codigo|servico)
+  init            primeiros passos: pergunta o tipo do projeto (codigo|servico)
                   e o nome; cria ~/.maestro/config.yaml e, num projeto, .maestro/INTENT.md
                   de modelo que `intent --check` aceita — nunca sobrescreve
                   · --tipo/--nome respondem sem perguntar
@@ -130,7 +130,7 @@ maestro <comando>
                   <id> imprime o relatório (≤20 linhas); o transcrito fica no run, nunca aqui
                   · --dry-run <tarefa> mostra o contexto (arquivo, bytes, tokens) sem lançar ·
                   a tarefa nomeia `instrucoes: [a.md]` de .maestro/instrucoes/; teto 8000 tokens
-                  · --sem-claude-usuario não herda ~/.claude (docs/RUN.md)
+                  · --sem-claude-usuario não herda ~/.claude (docs/PRIMEIROS-PASSOS.md)
   upgrade         auto-update via git (E19): sem flag verifica e aplica (ff-only, só quando
                   seguro) · --check [--force] só relata, nunca aplica · --rollback desfaz o
                   último upgrade · --snooze adia o aviso (24h→48h→7d) · --set chave=valor

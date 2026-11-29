@@ -10,9 +10,6 @@ table declarativa e um roster de agentes tierizados por custo.
 
 *Read this in [English](README.md) — a versão principal do repo.*
 
-**Primeira vez? Comece pelos [Primeiros passos](docs/PRIMEIROS-PASSOS.md)**: instalar, `maestro init`,
-a primeira tarefa, o retro e como desligar.
-
 > **Filosofia:** trilhos determinísticos, IA nas bordas. Os hooks garantem **QUE** a
 > decisão de roteamento acontece; o Claude da sessão decide **O QUE** fazer, guiado
 > pela tabela. Nenhum LLM no caminho crítico, nenhuma rede no caminho crítico, nenhum
