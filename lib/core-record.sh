@@ -74,6 +74,9 @@ record_schema_ok() { # DATA_MODEL §3, sem campos extras
       and all($fr[]; type == "array" and (length >= 1)
         and all(.[]; type == "string" and length > 0 and length <= 200))) else true end)
     and (if has("measures") then (.measures == true) else true end)
+    and (if has("tokens") then (has("outcome") and (.tokens | type == "number" and . == floor and . >= 0)) else true end)
+    and (if has("model") then (has("outcome") and (.model as $m | ["haiku","sonnet","opus"] | index($m) != null)) else true end)
+    and (if has("order") then (has("outcome") and (.order | type == "number" and . == floor and . >= 1)) else true end)
     and (if has("domain") then (.domain | type == "object"
       and ((keys - ["status","scope","cleared","cleared_until","requests","decisions"]) | length == 0)
       and (.status as $s | ["clear","pending","approved","approved_with_conditions","needs_evidence","revise","denied","escalate"] | index($s) != null)

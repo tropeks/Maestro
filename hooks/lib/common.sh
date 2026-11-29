@@ -169,6 +169,8 @@ _maestro_set_key_regex() {
     familias)   _maestro_re='^(none|(intent|yaml|frescor|ordens|daemon|claude-md)(,(intent|yaml|frescor|ordens|daemon|claude-md))*)$' ;;
     rc)         _maestro_re='^[01]$' ;;   # ordem 048: conform — 0 conforme, 1 com lacunas
     channel)    _maestro_re='^(stable|main)$' ;;   # E23c: canal do auto-update
+    tokens)     _maestro_re='^[0-9]{1,12}$' ;;   # Maestro#78: tokens INTEIROS do desfecho (custo por tarefa aceita)
+    model)      _maestro_re='^(haiku|sonnet|opus)$' ;;   # Maestro#78: o modelo que fez a tarefa
     *)          _maestro_re=""; return 1 ;;
   esac
   return 0

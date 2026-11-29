@@ -131,10 +131,20 @@ _outcome_verif_gate() { # <proj> <verdict> <unproven> → "vf\x1fvmiss(separado 
 # (sessão morta e reaberta como accepted não pode ficar com kill_reason
 # órfão; accepted seguido de killed não pode deixar suite/delegation_proof/
 # verifications afirmando uma entrega que foi descartada).
-_outcome_write_record() { # <rec> <tmp> <verdict> <suite> <ev> <vf> <proof> <kreason> <sid> → grava (tmp+mv); die env se falhar
+#
+# Maestro#78: o custo da tarefa (tokens INTEIROS, modelo, ordem) entra no record
+# e no evento `outcome`, que é o que o retro lê (o record expira em 4h). Também
+# last-wins: custo que não veio neste desfecho sai, para não afirmar o do anterior.
+_outcome_write_record() { # <rec> <tmp> <verdict> <suite> <ev> <vf> <proof> <kreason> <sid> <tokens> <model> <order> → grava (tmp+mv); die env se falhar
   local rec="$1" tmp="$2" verdict="$3" suite="$4" ev="$5" vf="$6" proof="$7" kreason="$8" sid="$9"
+  local tk="${10:-}" md="${11:-}" od="${12:-}" wf
+  wf=$(jq -r '.workflow // ""' "$rec" 2>/dev/null) || wf=""
   if jq --arg o "$verdict" --arg su "$suite" --arg evd "$ev" --arg vf "$vf" --arg dp "$proof" --arg kr "$kreason" --arg ts "$(date -Iseconds)" \
+       --arg tk "$tk" --arg md "$md" --arg od "$od" \
        '.outcome = $o | .outcome_ts = $ts
+        | (if $tk != "" then .tokens = ($tk | tonumber) else del(.tokens) end)
+        | (if $md != "" then .model = $md else del(.model) end)
+        | (if $od != "" then .order = ($od | tonumber) else del(.order) end)
         | (if $vf != "" then .verifications = $vf else . end)
         | (if $dp != "" then .delegation_proof = $dp else . end)
         | (if $su != "" then .suite = $su | .suite_evidence = $evd else . end)
@@ -143,7 +153,8 @@ _outcome_write_record() { # <rec> <tmp> <verdict> <suite> <ev> <vf> <proof> <kre
                   | del(.suite) | del(.suite_evidence) | del(.delegation_proof) | del(.verifications)
              else del(.kill_reason) end)' \
        "$rec" > "$tmp" 2>/dev/null && chmod 600 "$tmp" 2>/dev/null && mv -f "$tmp" "$rec" 2>/dev/null; then
-    log_event outcome session_id="$sid" outcome="$verdict" ${suite:+suite="$suite"}
+    log_event outcome session_id="$sid" outcome="$verdict" ${suite:+suite="$suite"} \
+      ${wf:+workflow="$wf"} ${tk:+tokens="$tk"} ${md:+model="$md"} ${od:+n="$od"}
     return 0
   fi
   rm -f "$tmp" 2>/dev/null
@@ -178,32 +189,41 @@ _outcome_print_result() { # <verdict> <suite> <ev> <vf> <proof> <sid> [vmiss...]
   return 0
 }
 
-_outcome_apply() { # <sid> <rec> <verdict> <suite> <unproven> <kreason> → orquestra gates, escrita e mensagens
-  local sid="$1" rec="$2" verdict="$3" suite="$4" unproven="$5" kreason="$6"
+_outcome_apply() { # <sid> <rec> <verdict> <suite> <unproven> <kreason> <tokens> <model> <order> → orquestra gates, escrita e mensagens
+  local sid="$1" rec="$2" verdict="$3" suite="$4" unproven="$5" kreason="$6" tk="${7:-}" md="${8:-}" od="${9:-}"
   local proj="${CLAUDE_PROJECT_DIR:-$PWD}" tmp="$rec.tmp.$$"
   local proof="" ev="none" vf="" vf_raw="" vmiss_str="" vmiss=()
   proof=$(_outcome_delegation_proof "$rec" "$verdict" "$unproven" "$sid")
   _ev_lib_load   # cmd_evidence é chamado daqui, fora do dispatch (E24/ordem 009)
+  # Maestro#78: sem --tokens, mede do transcrito da sessão pela MESMA função do
+  # recibo (ordem 067); falha é ausente, nunca 0.
+  if [[ -z "$tk" ]]; then
+    IFS=$'\x1f' read -r tk _ _ <<<"$(_ev_cmd_measure_usage "$proj" 2>/dev/null)"
+    [[ "$tk" =~ ^[0-9]{1,12}$ ]] || tk=""
+  fi
   ev=$(_outcome_suite_evidence "$proj" "$suite")
   vf_raw=$(_outcome_verif_gate "$proj" "$verdict" "$unproven")
   IFS=$'\x1f' read -r vf vmiss_str <<<"$vf_raw"
   [[ -n "$vmiss_str" ]] && read -ra vmiss <<<"$vmiss_str"
-  _outcome_write_record "$rec" "$tmp" "$verdict" "$suite" "$ev" "$vf" "$proof" "$kreason" "$sid"
+  _outcome_write_record "$rec" "$tmp" "$verdict" "$suite" "$ev" "$vf" "$proof" "$kreason" "$sid" "$tk" "$md" "$od"
   _outcome_print_result "$verdict" "$suite" "$ev" "$vf" "$proof" "$sid" "${vmiss[@]}"
   return 0
 }
 
 cmd_outcome() { # S-1001: o desfecho — a variável dependente que faltava ao log
-  local sid="" verdict="" suite="" unproven=0 kreason=""
+  local sid="" verdict="" suite="" unproven=0 kreason="" tk="" md="" od=""
   while (( $# )); do
     case "$1" in
       --session) sid="${2:-}"; shift ;;
       --suite)   suite="${2:-}"; shift ;;
       --reason)  kreason="${2:-}"; shift ;;   # E25: o porquê do DESCARTE (só com killed)
       --unproven) unproven=1 ;;   # E23b: fecha SEM a prova exigida, e o record diz isso
+      --tokens)  tk="${2:-}"; shift ;;   # Maestro#78: custo da tarefa, inteiro (sem ele, mede do transcrito)
+      --model)   md="${2:-}"; shift ;;
+      --order)   od="${2:-}"; shift ;;   # a ordem da tarefa: não aceitas somam na aceita seguinte dela
       accepted|rework|reverted|killed) verdict="$1" ;;
       *) die validation "argumento desconhecido '$1'" \
-           "maestro outcome --session <id> <accepted|rework|reverted|killed> [--suite pass|fail] [--unproven] [--reason <texto>]" 1 ;;
+           "maestro outcome --session <id> <accepted|rework|reverted|killed> [--suite pass|fail] [--unproven] [--reason <texto>] [--tokens N] [--model haiku|sonnet|opus] [--order N]" 1 ;;
     esac
     # `|| :` porque flag como ÚLTIMO argumento já consumiu o que havia: sem
     # isto o shift falha sob set -e e o comando morre em silêncio.
@@ -213,6 +233,9 @@ cmd_outcome() { # S-1001: o desfecho — a variável dependente que faltava ao l
     "maestro outcome --session <id> <accepted|rework|reverted|killed>" 1
   [[ -n "$verdict" ]] || die validation "desfecho obrigatório" "accepted | rework | reverted | killed" 1
   [[ -z "$suite" || "$suite" =~ ^(pass|fail)$ ]] || die validation "--suite aceita pass|fail" "" 1
+  [[ -z "$tk" || "$tk" =~ ^[0-9]{1,12}$ ]] || die validation "--tokens aceita só inteiro ≥0 (float em custo é proibido)" "" 1
+  [[ -z "$md" || "$md" =~ ^(haiku|sonnet|opus)$ ]] || die validation "--model aceita haiku|sonnet|opus" "" 1
+  [[ -z "$od" || "$od" =~ ^[1-9][0-9]{0,8}$ ]] || die validation "--order aceita o número da ordem (inteiro ≥1)" "" 1
   kreason=$(_outcome_kill_reason "$kreason")
   _outcome_validate_kill "$verdict" "$suite" "$kreason" "$sid"
   has jq || die env "outcome exige jq" "instale jq (dependência declarada)" 2
@@ -222,5 +245,5 @@ cmd_outcome() { # S-1001: o desfecho — a variável dependente que faltava ao l
   local rec="$MAESTRO_SESSIONS_DIR/$sid.json"
   [[ -f "$rec" ]] || die validation "não há decision record para a sessão $sid" \
     "o desfecho fecha uma decisão existente (maestro decide primeiro)" 1
-  _outcome_apply "$sid" "$rec" "$verdict" "$suite" "$unproven" "$kreason"
+  _outcome_apply "$sid" "$rec" "$verdict" "$suite" "$unproven" "$kreason" "$tk" "$md" "$od"
 }

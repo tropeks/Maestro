@@ -183,6 +183,43 @@ _retro_unused_workflows() { # <cutoff> <logs...> → imprime workflows declarado
   return 0
 }
 
+# ------------------------------------------- custo por tarefa aceita (Maestro#78)
+# INTENT v7, Resultado: a métrica que decide modelo é custo por tarefa ACEITA,
+# não custo por token. Lê só eventos `outcome` com `tokens` inteiro (a regex do
+# log_event já barra o resto; o jq confere de novo, porque o log é arquivo).
+# Tentativa não aceita (killed, rework, reverted) da mesma ordem (`n`) soma na
+# aceita que vem depois dela; sem ordem, não há a quem somar. Média inteira,
+# divisão para baixo. Nenhum aceite medido = "sem dado", nunca zero.
+_retro_cost_line() { # <cutoff> <logs...> → a linha "-- custo por tarefa aceita"
+  local cutoff="$1"; shift
+  jq -rs --arg cut "$cutoff" '
+    def medido: (.tokens | type == "string" and test("^[0-9]{1,12}$"));
+    def media: (map(.t) | add) as $s | ($s / length | floor);
+    def grupos(k): group_by(k) | map("\(.[0] | k): \(media) (\(length))") | join(" · ");
+    map(select(type == "object" and .event == "outcome" and ($cut == "" or .ts >= $cut))) as $w |
+    ($w | map(select(.outcome == "accepted" and (medido | not))) | length) as $semmed |
+    ($w | map(select(medido)) | sort_by(.ts)
+     | reduce .[] as $e ({pend: {}, acc: [], somadas: 0, soltas: 0};
+         ($e.n // "") as $o | ($e.tokens | tonumber) as $t |
+         if $e.outcome == "accepted" then
+           (if $o != "" then (.pend[$o] // {t: 0, k: 0}) else {t: 0, k: 0} end) as $p
+           | .acc += [{wf: ($e.workflow // "?"), md: ($e.model // "?"), t: ($t + $p.t)}]
+           | .somadas += $p.k
+           | (if $o != "" then .pend |= del(.[$o]) else . end)
+         elif $o != "" then .pend[$o] = {t: ((.pend[$o].t // 0) + $t), k: ((.pend[$o].k // 0) + 1)}
+         else .soltas += 1 end)) as $r |
+    ([$r.pend[].k] | add // 0) as $pend |
+    (if $semmed > 0 then " · \($semmed) aceite(s) sem medida" else "" end) as $sm |
+    if ($r.acc | length) == 0 then "-- custo por tarefa aceita: sem dado\($sm)"
+    else
+      "-- custo por tarefa aceita: \($r.acc | length) aceita(s), média \($r.acc | media) tokens"
+      + " · por fluxo: \($r.acc | grupos(.wf)) · por modelo: \($r.acc | grupos(.md))"
+      + " · não aceitas somadas: \($r.somadas) · sem aceita depois: \($pend + $r.soltas)\($sm)"
+    end
+  ' "$@" 2>/dev/null || echo "-- custo por tarefa aceita: sem dado (log ilegível)"
+  return 0
+}
+
 # ----------------------------------------------------- taxa de override (S-1004)
 _retro_rate() { # <cutoff> <degrade> <routable_json> <logs...> → "ndec<US>rate"
   local cutoff="$1" degrade="$2" routable_json="$3"; shift 3
@@ -300,6 +337,7 @@ cmd_retro() { # S-1002 + S-1004: o relatório que fecha o loop de aprendizado
 
   _retro_print_header "$days" "$cutoff" "$degrade" "$RETRO_ROUTABLE_WARN" "$RETRO_TEL_MSG" "$RETRO_MACHINE_LINE"
   _retro_jq_report "$cutoff" "$routable_json" "$degrade" "${RETRO_LOGS[@]}"
+  _retro_cost_line "$cutoff" "${RETRO_LOGS[@]}"
   _retro_unused_workflows "$cutoff" "${RETRO_LOGS[@]}"
   _retro_signals "$cutoff" "$rt" "$days" "$degrade" "$routable_json" "${RETRO_LOGS[@]}"
   return 0
