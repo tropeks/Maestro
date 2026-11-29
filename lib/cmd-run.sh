@@ -25,7 +25,7 @@
 # tokens = (bytes + 3) / 4, inteiro; acima, recusa ANTES de criar o run, nunca
 # trunca. `--dry-run` mostra arquivo, bytes e tokens sem lançar nada.
 # `--sem-claude-usuario` (ou MAESTRO_RUN_SEM_USUARIO=1) passa
-# `--setting-sources project,local`: o run não herda ~/.claude (docs/PRIMEIROS-PASSOS.md).
+# `--setting-sources project,local`: o run não herda ~/.claude (docs/RUN.md).
 #
 # Despacho pela conversa principal (wish tropeks/Maestro#83): `/tarefa` chama
 # `maestro run --tarefa <nome> --fluxo <f> --pronto <critério> [--instrucoes a.md,b.md]

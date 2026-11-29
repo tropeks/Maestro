@@ -132,6 +132,6 @@ cmd_init() { # wish #75: pergunta tipo e nome; cria ~/.maestro e .maestro/INTENT
   log_event intent ${sid:+session_id="$sid"} n=1 via=manual
   printf 'projeto: %s criado (v1, tipo %s)\n' "$f" "$tipo"
   _intent_action_report check "$f" || :
-  printf 'próximo: maestro run "<sua primeira tarefa>"\n'
+  printf 'próximo: maestro run "<sua primeira tarefa>" · docs/PRIMEIROS-PASSOS.md\n'
   return 0
 }

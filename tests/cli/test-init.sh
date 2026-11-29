@@ -2,7 +2,7 @@
 # wish tropeks/Maestro#75 — `maestro init` e primeiros passos em pt-BR e inglês.
 # Cobre: diretório vazio (pergunta só tipo e nome; o INTENT passa no
 # `intent --check`), diretório que já tem `.maestro/` (nada sobrescrito,
-# byte a byte), fora de projeto ($HOME) e tipo inválido. Os guias são a parte 2.
+# byte a byte), fora de projeto ($HOME), tipo inválido e os dois guias.
 # Hermético: HOME e MAESTRO_HOME em mktemp -d.
 set -u
 
@@ -70,6 +70,21 @@ chk "--tipo/--nome não perguntam" "$(wc -c < "$tmp/err5" | tr -d ' ')" 0
 P6="$tmp/invalido"; mkdir -p "$P6"
 "$BIN" init --project "$P6" --tipo planilha --nome x >/dev/null 2>&1; chk "tipo inválido sai 1" "$?" 1
 [[ ! -e "$P6/.maestro" ]] && ok "tipo inválido não grava nada" || bad "tipo inválido não grava nada"
+
+# --- 6. primeiros passos nos dois idiomas -------------------------------------
+for d in PRIMEIROS-PASSOS GETTING-STARTED; do
+  f="$REPO/docs/$d.md"
+  if [[ -f "$f" ]]; then ok "$d.md existe"; else bad "$d.md existe"; continue; fi
+  for k in 'maestro init' 'maestro run' 'maestro retro' 'MAESTRO_OFF=1' '/plugin install'; do
+    grep -qF "$k" "$f" && ok "$d cita $k" || bad "$d cita $k"
+  done
+  # duas páginas = até 120 linhas
+  n=$(wc -l < "$f"); (( n <= 120 )) && ok "$d em até duas páginas ($n linhas)" || bad "$d em até duas páginas ($n linhas)"
+done
+head -15 "$REPO/README.md" | grep -q 'docs/GETTING-STARTED.md' && ok "README aponta GETTING-STARTED no começo" \
+  || bad "README aponta GETTING-STARTED no começo"
+head -15 "$REPO/README.pt-BR.md" | grep -q 'docs/PRIMEIROS-PASSOS.md' && ok "README.pt-BR aponta PRIMEIROS-PASSOS no começo" \
+  || bad "README.pt-BR aponta PRIMEIROS-PASSOS no começo"
 
 if [[ $fail -eq 0 ]]; then echo "SUITE OK (test-init.sh)"; else echo "FALHAS em test-init.sh" >&2; fi
 exit $fail

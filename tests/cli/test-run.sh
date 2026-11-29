@@ -206,8 +206,8 @@ grep -qx -- '--setting-sources' <<<"$argv" && grep -qx -- 'project,local' <<<"$a
 rm -f "$PROJ"/argv.*
 id=$(roda "tarefa MODO=ok"); espera "$id" 10 || bad "padrão terminou"
 grep -qx -- '--setting-sources' <(cat "$PROJ"/argv.*) && bad "padrão herda (sem a flag)" || ok "padrão herda (sem a flag)"
-grep -q 'sem-claude-usuario' "$REPO/docs/PRIMEIROS-PASSOS.md" && ok "PRIMEIROS-PASSOS cita a opção" \
-  || bad "PRIMEIROS-PASSOS cita a opção"
+grep -q 'sem-claude-usuario' "$REPO/docs/RUN.md" && ok "RUN.md cita a opção" \
+  || bad "RUN.md cita a opção"
 
 # ---------------------------------------------------------------------------
 echo "-- uso"
