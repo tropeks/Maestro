@@ -17,8 +17,11 @@
 #
 # REGRAS DURAS (API_SPEC §1 + ADR-008 + brief §7/§10):
 #  1. SEMPRE exit 0. Nunca altera o prompt, nunca bloqueia.
-#  2. NADA em stdout, jamais: no UserPromptSubmit o stdout do hook é INJETADO no
+#  2. NADA em stdout: no UserPromptSubmit o stdout do hook é INJETADO no
 #     contexto do Claude. Garantido estruturalmente por `exec 1>&2` abaixo.
+#     ÚNICA exceção (wish tropeks/Maestro#83): o aviso de fim de run, UMA linha
+#     de até 200 bytes, montada só de campos validados (id de formato fixo,
+#     estado do enum, caminho derivado do id), nunca texto do prompt ou da tarefa.
 #  3. O prompt é o dado mais sensível do sistema (pode conter credencial, caminho
 #     de cliente, texto privado). Tratado como radioativo: o `jq` extrai o NOME do
 #     comando e já devolve só isso — o texto do prompt nunca chega a uma variável
@@ -41,6 +44,37 @@ if ! source "$SCRIPT_DIR/lib/common.sh" 2>/dev/null; then
   exit 0 # sem a lib não há o que logar — degrada em silêncio
 fi
 maestro_killswitch
+
+# Aviso de fim de run (wish tropeks/Maestro#83, INTENT v7 Resultado "a conversa
+# principal só despacha e recebe o relatório"). Roda ANTES do `exec 1>&2`: é a
+# única linha que este hook põe no stdout. Run terminal (ok|falhou|estourou) sem
+# a marca `avisado/` ganha uma linha, o mais antigo primeiro, um por prompt; a
+# marca é mkdir (atômico: duas sessões não avisam o mesmo run). Desligado por
+# MAESTRO_DESPACHO=0 ou `despacho=0` no .maestro/run.conf (MAESTRO_OFF=1 já saiu
+# na primeira linha). Sem fork: glob, read e [[ ]].
+_maestro_aviso_run() {
+  [[ "${MAESTRO_DESPACHO:-1}" == 0 ]] && return 0
+  local proj="${CLAUDE_PROJECT_DIR:-$PWD}" raiz d id est linha nota
+  raiz="$proj/.maestro/runs"
+  [[ -d "$raiz" ]] || return 0
+  if [[ -f "$proj/.maestro/run.conf" ]]; then
+    while IFS= read -r linha || [[ -n "$linha" ]]; do
+      [[ "$linha" == "despacho=0" ]] && return 0
+    done < "$proj/.maestro/run.conf"
+  fi
+  for d in "$raiz"/*/; do
+    d="${d%/}"; id="${d##*/}"
+    [[ "$id" =~ ^[0-9]{8}T[0-9]{6}-[0-9]{5}$ && -f "$d/estado" && ! -e "$d/avisado" ]] || continue
+    est=""; IFS= read -r est < "$d/estado" || :
+    [[ "$est" =~ ^(ok|falhou|estourou)$ ]] || continue
+    mkdir "$d/avisado" 2>/dev/null || continue
+    if [[ "$est" == ok ]]; then nota="leia só se o dono pedir"; else nota="não ok: leia o relatório"; fi
+    printf '[maestro] run %s · %s · relatório: .maestro/runs/%s/relatorio.md (%s)\n' "$id" "$est" "$id" "$nota"
+    return 0
+  done
+  return 0
+}
+_maestro_aviso_run 2>/dev/null || :
 
 # Regra 2, aplicada de uma vez para todo o resto do script: qualquer escrita em
 # stdout (inclusive de uma edição futura distraída) cai no stderr, que o Claude
