@@ -1009,6 +1009,19 @@ de autonomia (é do orçamento de risco do desenho `tropeks/spock#65`, quando ca
 roteamento do CLI (`bin/`, `lib/cmd-retro.sh`) sai como patch em
 `docs/patches/`, como no E29.
 
+### E31 — Gerente headless no perfil standalone (P1, S) — INTENT v7, decisão do Capitão em 28/11
+
+Origem: wish `tropeks/Maestro#81`. Várias instruções numa conversa só entupiam o contexto, e o
+agente esquecia regra e alucinava. **S-3101 — `maestro run <tarefa>`:** lança `claude -p`
+destacado no diretório do projeto e volta com o id; o estado mora em `.maestro/runs/<id>/`
+(`fila|rodando|ok|falhou|estourou`), o transcrito fica no run e só o `relatorio.md` (≤20 linhas)
+volta à conversa. **S-3102 — tetos:** simultâneos (2), turnos (40) e tempo (1800 s), por env ou
+`.maestro/run.conf`; acima do teto de simultâneos o run espera em `fila`. **S-3103 — permissões:**
+nunca `--dangerously-skip-permissions`; `--allowedTools` vem do `permissions.allow` do projeto.
+
+**Fora do épico:** o teto de tokens da instrução (outro bullet do Resultado v7, wish própria) e
+os gerentes do perfil `vulcan`, que seguem no ponte-daemon.
+
 **Dependências:** S-820 da Ponte (formato do export, API_SPEC da Ponte §7 A45-01); E10 (retro).
 
 ---
