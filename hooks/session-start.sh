@@ -139,7 +139,7 @@ read_session_id() {
 # NADA que sai daqui é avaliado: cada token passa por regex antes de virar valor
 # no gate-policy.sh — que o GATE vai *sourcear*.
 # ---------------------------------------------------------------------------
-GATE_MODE=""; ALLOW_EXT=""; ALLOW_PATHS=""; DENY_PATHS=""; DENY_SELF=""
+GATE_MODE=""; ALLOW_EXT=""; ALLOW_EXT_SERVICO=""; ALLOW_PATHS=""; DENY_PATHS=""; DENY_SELF=""
 HEURISTICS=""; ROUTES=""; WORKFLOWS=""; BINDINGS=""
 GATE_PLAN_WFS=""; GATE_SHIP_WFS=""; GATE_DOMAIN_WFS=""
 
@@ -277,6 +277,7 @@ _rt_awk() { # awk do routing table: emite KEY<TAB>valor por seção (arg 1 = arq
       else if ($0 ~ /^  allowlist:/)   { sub_ = "allow" }
       else if ($0 ~ /^  denylist:/)    { sub_ = "deny"  }
       else if ($0 ~ /^    extensions:/ && sub_ != "") { print sub_ "_EXT\t"   clean(substr($0, 16)) }
+      else if ($0 ~ /^    servico_extensions:/ && sub_ == "allow") { print "allow_SEXT\t" clean(substr($0, 24)) }
       else if ($0 ~ /^    paths:/      && sub_ != "") { print sub_ "_PATHS\t" clean(substr($0, 11)) }
       else if ($0 ~ /^    self_paths:/ && sub_ != "") { print sub_ "_SELF\t"  clean(substr($0, 16)) }
       next
@@ -306,6 +307,7 @@ parse_routing_table() {
     case "$key" in
       MODE)        GATE_MODE="$val" ;;
       allow_EXT)   ALLOW_EXT=$(yaml_inline_list "$val" '^\.[A-Za-z0-9]{1,12}$') ;;
+      allow_SEXT)  ALLOW_EXT_SERVICO=$(yaml_inline_list "$val" '^\.[A-Za-z0-9]{1,12}$') ;;
       allow_PATHS) ALLOW_PATHS=$(yaml_inline_list "$val" '^[A-Za-z0-9._/-]{1,64}$') ;;
       deny_PATHS)  DENY_PATHS=$(yaml_inline_list "$val" '^[A-Za-z0-9._/-]{1,64}$') ;;
       deny_SELF)   DENY_SELF=$(yaml_inline_list "$val" '^[A-Za-z0-9._/-]{1,64}$') ;;
@@ -552,6 +554,7 @@ write_gate_policy() {
     printf '# gerado por maestro session-start — nao editar\n'
     printf 'MAESTRO_GATE_MODE="%s"\n'        "$mode"
     printf 'MAESTRO_GATE_ALLOW_EXT="%s"\n'   "$ALLOW_EXT"
+    printf 'MAESTRO_GATE_ALLOW_EXT_SERVICO="%s"\n' "$ALLOW_EXT_SERVICO"
     printf 'MAESTRO_GATE_ALLOW_PATHS="%s"\n' "$ALLOW_PATHS"
     printf 'MAESTRO_GATE_DENY_PATHS="%s"\n'  "$deny"
     printf 'MAESTRO_GATE_DENY_SELF="%s"\n'   "$self"
