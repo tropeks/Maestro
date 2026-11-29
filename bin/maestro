@@ -51,6 +51,10 @@ RECORD_FIELDS='session_id ts expires_at workflow mode agents reason wtree outcom
 usage() {
   cat <<'U'
 maestro <comando>
+  init            primeiros passos (docs/PRIMEIROS-PASSOS.md): pergunta o tipo (codigo|servico)
+                  e o nome; cria ~/.maestro/config.yaml e, num projeto, .maestro/INTENT.md
+                  de modelo que `intent --check` aceita — nunca sobrescreve
+                  · --tipo/--nome respondem sem perguntar
   doctor [--ci]   valida a instalação (hooks registrados, dependências, schemas, permissões,
                   decision records) e remove records expirados
                   --ci: saída enxuta, sem cor, só avisos/falhas + resumo (ENGINEERING_SPEC §CI/CD)
@@ -126,7 +130,7 @@ maestro <comando>
                   <id> imprime o relatório (≤20 linhas); o transcrito fica no run, nunca aqui
                   · --dry-run <tarefa> mostra o contexto (arquivo, bytes, tokens) sem lançar ·
                   a tarefa nomeia `instrucoes: [a.md]` de .maestro/instrucoes/; teto 8000 tokens
-                  · --sem-claude-usuario não herda ~/.claude (docs/PRIMEIROS-PASSOS.md)
+                  · --sem-claude-usuario não herda ~/.claude (docs/RUN.md)
   upgrade         auto-update via git (E19): sem flag verifica e aplica (ff-only, só quando
                   seguro) · --check [--force] só relata, nunca aplica · --rollback desfaz o
                   último upgrade · --snooze adia o aviso (24h→48h→7d) · --set chave=valor
@@ -2380,6 +2384,16 @@ _run_lib_load() { # carrega lib/cmd-run.sh — uma vez, degradando por comando (
   die env "lib/cmd-run.sh não encontrado em $REPO_DIR" "reinstale o plugin (maestro doctor)" 2
 }
 
+_init_lib_load() { # carrega core-intent.sh + cmd-intent.sh + cmd-init.sh (wish #75)
+  declare -f cmd_init >/dev/null 2>&1 && return 0
+  _intent_lib_load
+  if [[ -f "$REPO_DIR/lib/cmd-init.sh" ]]; then
+    # shellcheck source=lib/cmd-init.sh
+    source "$REPO_DIR/lib/cmd-init.sh" && return 0
+  fi
+  die env "lib/cmd-init.sh não encontrado em $REPO_DIR" "reinstale o plugin (maestro doctor)" 2
+}
+
 _papercut_lib_load() { # carrega hooks/lib/papercuts.sh — uma vez, degradando por comando (I-2)
   declare -f cmd_papercut >/dev/null 2>&1 && return 0
   if [[ -f "$REPO_DIR/hooks/lib/papercuts.sh" ]]; then
@@ -2436,6 +2450,7 @@ case "$cmd" in
   verify) shift; _verif_lib_load; cmd_verify "$@" ;;   # E23b
   delegation) shift; _delegation_lib_load; cmd_delegation "$@" ;; # E23a
   run) shift; _run_lib_load; cmd_run "$@" ;;   # INTENT v7, Maestro#81
+  init) shift; _init_lib_load; cmd_init "$@" ;;   # wish Maestro#75
   ""|-h|--help) usage ;;
   *) die validation "comando desconhecido '$cmd'" "maestro --help" 1 ;;
 esac
