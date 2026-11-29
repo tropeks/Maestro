@@ -124,6 +124,9 @@ maestro <comando>
   run             gerente headless (INTENT v7): <tarefa> lança `claude -p` destacado e volta
                   com o id · --status lista (fila|rodando|ok|falhou|estourou) · --relatorio
                   <id> imprime o relatório (≤20 linhas); o transcrito fica no run, nunca aqui
+                  · --dry-run <tarefa> mostra o contexto (arquivo, bytes, tokens) sem lançar ·
+                  a tarefa nomeia `instrucoes: [a.md]` de .maestro/instrucoes/; teto 8000 tokens
+                  · --sem-claude-usuario não herda ~/.claude (docs/PRIMEIROS-PASSOS.md)
   upgrade         auto-update via git (E19): sem flag verifica e aplica (ff-only, só quando
                   seguro) · --check [--force] só relata, nunca aplica · --rollback desfaz o
                   último upgrade · --snooze adia o aviso (24h→48h→7d) · --set chave=valor
