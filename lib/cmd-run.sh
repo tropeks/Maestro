@@ -15,6 +15,17 @@
 # usa a lista permissions.allow do .claude/settings.json do projeto.
 #
 # Costura de teste: MAESTRO_CLAUDE_BIN (padrão `claude`), MAESTRO_RUN_POLL.
+#
+# Contexto do run (INTENT v7, Resultado "O run carrega só a instrução que a
+# tarefa nomeia, com teto de tokens"; wish tropeks/Maestro#82): a tarefa nomeia
+# as instruções numa linha `instrucoes: [a.md, b.md]`; o brief leva a tarefa,
+# só essas instruções (de .maestro/instrucoes/) e o resumo do INTENT (versão +
+# primeiro item de cada seção). Teto do contexto inicial: padrão 8000 tokens
+# (env MAESTRO_RUN_TOKENS ou `tokens=` no run.conf), contado como
+# tokens = (bytes + 3) / 4, inteiro; acima, recusa ANTES de criar o run, nunca
+# trunca. `--dry-run` mostra arquivo, bytes e tokens sem lançar nada.
+# `--sem-claude-usuario` (ou MAESTRO_RUN_SEM_USUARIO=1) passa
+# `--setting-sources project,local`: o run não herda ~/.claude (docs/PRIMEIROS-PASSOS.md).
 
 _run_proj() { # diretório do projeto: raiz git do cwd, senão o cwd
   git rev-parse --show-toplevel 2>/dev/null || pwd
@@ -97,6 +108,7 @@ _run_executar() { # <dir> — supervisor destacado: espera vaga, lança, vigia t
     allow=$(jq -r '(.permissions.allow // []) | join(",")' "$proj/.claude/settings.json" 2>/dev/null || true)
     [[ -n "$allow" ]] && args+=(--allowedTools "$allow")
   fi
+  [[ -f "$dir/sem_usuario" ]] && args+=(--setting-sources "project,local")
   set -m   # grupo de processos próprio: o estouro encerra o claude e os filhos dele
   (cd "$proj" && exec "$claude" "${args[@]}") > "$dir/transcrito.jsonl" 2> "$dir/stderr.log" < /dev/null &
   local cpid=$! inicio=$SECONDS
@@ -122,21 +134,129 @@ _run_executar() { # <dir> — supervisor destacado: espera vaga, lança, vigia t
   _run_set "$dir" estado "$estado"
 }
 
-_run_lancar() { # <tarefa> — cria o run em fila, destaca o supervisor, imprime o id
-  local tarefa="$1" proj raiz id dir
+_run_tokens() { # <texto> → tokens = (bytes + 3) / 4, inteiro (método documentado)
+  local b
+  b=$(printf '%s' "$1" | wc -c); b=$((b + 0))
+  printf '%s %s\n' "$b" $(( (b + 3) / 4 ))
+}
+
+_run_tarefa() { # <proj> <arg...> → define _RUN_TAREFA (texto) e _RUN_TAREFA_DE (origem)
+  local proj="$1"; shift
+  local a="$*" f=""
+  if [[ $# -eq 1 && "$a" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]; then
+    if [[ -f "$proj/.maestro/tarefas/$a.md" ]]; then f="$proj/.maestro/tarefas/$a.md"
+    elif [[ -f "$proj/.maestro/tarefas/$a" ]]; then f="$proj/.maestro/tarefas/$a"; fi
+  fi
+  if [[ -n "$f" ]]; then
+    _RUN_TAREFA=$(cat "$f"); _RUN_TAREFA_DE="${f#"$proj"/}"
+  else
+    _RUN_TAREFA="$a"; _RUN_TAREFA_DE="tarefa (texto)"
+  fi
+}
+
+_run_instrucoes() { # <texto da tarefa> → um nome por linha; rc 1 com nome inválido
+  local linha lista n
+  linha=$(printf '%s\n' "$1" | sed -n 's/^[[:space:]]*instrucoes:[[:space:]]*\[\(.*\)\][[:space:]]*$/\1/p' | head -n1)
+  [[ -n "$linha" ]] || return 0
+  IFS=',' read -r -a lista <<<"$linha"
+  for n in "${lista[@]}"; do
+    n="${n#"${n%%[![:space:]]*}"}"; n="${n%"${n##*[![:space:]]}"}"
+    n="${n#[\"\']}"; n="${n%[\"\']}"
+    [[ -z "$n" ]] && continue
+    [[ "$n" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*\.md$ ]] || { printf '%s\n' "$n"; return 1; }
+    printf '%s\n' "$n"
+  done
+}
+
+_run_intent_resumo() { # <proj> → versão + primeiro item de cada seção do INTENT; vazio sem INTENT
+  local f="$1/.maestro/INTENT.md" v
+  [[ -f "$f" ]] || return 0
+  v=$(awk -F': ' '/^-->$/ { exit } $1 == "version" { print $2; exit }' "$f")
+  printf 'INTENT do projeto, v%s (resumo: primeiro item de cada seção; o arquivo inteiro está em .maestro/INTENT.md)\n' "${v:-?}"
+  awk '
+    /^-->$/ { body = 1; next }
+    NR == 1 && $0 !~ /^<!-- maestro-intent/ { body = 1 }
+    !body { next }
+    /^## / { sec = substr($0, 4); visto = 0; next }
+    sec != "" && !visto && /^- / { printf "- %s: %s\n", sec, substr($0, 3); visto = 1 }
+  ' "$f"
+}
+
+# Monta o contexto inicial em _RUN_ROT[] (rótulo) e _RUN_TXT[] (conteúdo). O
+# rodapé leva o id do run; o id tem tamanho fixo, então o rodapé de exemplo
+# conta os mesmos bytes que o real.
+_run_contexto() { # <proj> <id> — rc 1 com mensagem em _RUN_ERRO
+  local proj="$1" id="$2" nomes n f resumo
+  _RUN_ROT=("$_RUN_TAREFA_DE"); _RUN_TXT=("$_RUN_TAREFA"); _RUN_ERRO=""
+  if ! nomes=$(_run_instrucoes "$_RUN_TAREFA"); then
+    _RUN_ERRO="instrução com nome inválido '$(tail -n1 <<<"$nomes")' (só nome.md, sem barra)"; return 1
+  fi
+  while IFS= read -r n; do
+    [[ -n "$n" ]] || continue
+    f="$proj/.maestro/instrucoes/$n"
+    [[ -f "$f" ]] || { _RUN_ERRO="a tarefa nomeia .maestro/instrucoes/$n, que não existe"; return 1; }
+    _RUN_ROT+=(".maestro/instrucoes/$n"); _RUN_TXT+=("## Instrução: $n"$'\n\n'"$(cat "$f")")
+  done <<<"$nomes"
+  resumo=$(_run_intent_resumo "$proj")
+  if [[ -n "$resumo" ]]; then _RUN_ROT+=(".maestro/INTENT.md (resumo)"); _RUN_TXT+=("## Direção"$'\n\n'"$resumo"); fi
+  _RUN_ROT+=("rodapé do maestro run")
+  _RUN_TXT+=("---"$'\n'"Ao terminar, escreva .maestro/runs/$id/resumo.md com no máximo 16 linhas: o que fez,"$'\n'"o que não verificou e o caminho do artefato. Faça só esta tarefa.")
+}
+
+_run_medir() { # <teto> — imprime a tabela no stdout; rc 1 acima do teto (_RUN_ERRO diz quanto e onde)
+  local teto="$1" i bt b t total=0 onde="" maior="" maior_t=-1
+  printf '%-40s %8s %8s\n' arquivo bytes tokens
+  for i in "${!_RUN_TXT[@]}"; do
+    bt=$(_run_tokens "${_RUN_TXT[$i]}"); b="${bt% *}"; t="${bt#* }"
+    total=$((total + t))
+    [[ -z "$onde" && $total -gt $teto ]] && onde="${_RUN_ROT[$i]}"
+    (( t > maior_t )) && { maior_t=$t; maior="${_RUN_ROT[$i]}"; }
+    printf '%-40s %8s %8s\n' "${_RUN_ROT[$i]}" "$b" "$t"
+  done
+  printf '%-40s %8s %8s\n' total '' "$total"
+  printf 'teto: %s tokens · método: tokens = (bytes + 3) / 4, inteiro\n' "$teto"
+  if (( total > teto )); then
+    _RUN_ERRO="contexto inicial de $total tokens passou o teto de $teto em $((total - teto)); estourou em $onde (maior: $maior, $maior_t tokens)"
+    return 1
+  fi
+}
+
+_run_lancar() { # [--dry-run] [--sem-claude-usuario] <tarefa> — cria o run em fila, destaca o supervisor, imprime o id
+  local seco=0 sem_usuario="${MAESTRO_RUN_SEM_USUARIO:-0}" proj raiz id dir teto i
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --dry-run) seco=1; shift ;;
+      --sem-claude-usuario) sem_usuario=1; shift ;;
+      --) shift; break ;;
+      -*) die validation "opção desconhecida '$1'" "maestro run --help" 1 ;;
+      *) break ;;
+    esac
+  done
+  [[ $# -gt 0 ]] || die validation "falta a tarefa" "maestro run --help" 1
   proj=$(_run_proj); raiz="$proj/.maestro/runs"
+  teto=$(_run_conf "$proj" tokens MAESTRO_RUN_TOKENS 8000)
+  _run_tarefa "$proj" "$@"
+  _run_contexto "$proj" "00000000T000000-00000" || die validation "$_RUN_ERRO" "corrija a linha instrucoes: da tarefa" 1
+  if (( seco )); then
+    _run_medir "$teto" || { printf 'acima do teto: o run recusaria. Nada foi lançado.\n'; die validation "$_RUN_ERRO" "enxugue a instrução ou suba tokens= no .maestro/run.conf" 1; }
+    printf 'dry-run: nada foi lançado.\n'
+    return 0
+  fi
+  if ! _run_medir "$teto" > /dev/null; then
+    _run_medir "$teto" >&2 || true
+    die validation "$_RUN_ERRO" "enxugue a instrução ou suba tokens= no .maestro/run.conf" 1
+  fi
   mkdir -p "$raiz" || die env "não consigo criar $raiz" "cheque permissões do projeto" 2
   [[ -f "$raiz/.gitignore" ]] || printf '*\n' > "$raiz/.gitignore"
   until id="$(date -u +%Y%m%dT%H%M%S)-$(printf '%05d' "$RANDOM")"; mkdir "$raiz/$id" 2>/dev/null; do :; done
   dir="$raiz/$id"
-  printf '%s\n' "$tarefa" > "$dir/tarefa"
-  cat > "$dir/brief.md" <<B
-$tarefa
-
----
-Ao terminar, escreva .maestro/runs/$id/resumo.md com no máximo 16 linhas: o que fez,
-o que não verificou e o caminho do artefato. Faça só esta tarefa.
-B
+  printf '%s\n' "$_RUN_TAREFA" > "$dir/tarefa"
+  _run_contexto "$proj" "$id"
+  for i in "${!_RUN_TXT[@]}"; do
+    (( i > 0 )) && printf '\n'
+    printf '%s\n' "${_RUN_TXT[$i]}"
+  done > "$dir/brief.md"
+  [[ "$sem_usuario" == 1 ]] && : > "$dir/sem_usuario"
   _run_set "$dir" estado fila
   local -a sup=(nohup bash "$REPO_DIR/bin/maestro" run --_executar "$dir")
   command -v setsid >/dev/null 2>&1 && sup=(setsid "${sup[@]}")
@@ -166,8 +286,9 @@ cmd_run() {
       [[ -f "$f" ]] || die validation "run '$id' sem relatório (ainda na fila ou rodando?)" "maestro run --status" 1
       cat "$f" ;;
     --_executar) _run_executar "${2:?}" ;;
-    ""|-h|--help) printf 'maestro run <tarefa> | --status | --relatorio <id>\n' ;;
+    ""|-h|--help) printf 'maestro run [--dry-run] [--sem-claude-usuario] <tarefa> | --status | --relatorio <id>\n' ;;
+    --dry-run|--sem-claude-usuario|--) _run_lancar "$@" ;;
     -*) die validation "opção desconhecida '$1'" "maestro run --help" 1 ;;
-    *) _run_lancar "$*" ;;
+    *) _run_lancar "$@" ;;
   esac
 }
