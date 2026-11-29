@@ -13,6 +13,13 @@
 # Sourced por hooks/gate-report.sh (que define `_maestro_mcp_ask_gate`,
 # `ponte_sock` e `reentry` antes de chamar `maestro_domain_ask`). Bash puro,
 # sem fork, sem rede.
+#
+# Perfil `standalone` (hooks/lib/profile.sh, wish #72): sem Ponte não há diretor
+# a quem perguntar, então o record com bloco `domain` é lido como o workflow que
+# ele é (feature/refactor) e cai no gate local de plano (`approach: pendente`).
+# No perfil `vulcan`, nada muda.
+# shellcheck source=profile.sh
+source "${BASH_SOURCE[0]%/*}/profile.sh" 2>/dev/null || true
 
 # Texto fixo, ASCII, nunca cita o pedido (alvos e efeitos são do projeto). O
 # pedido vai no campo `domain_requests` do director.ask (v1.27, API_SPEC §5.4.2
@@ -26,12 +33,14 @@ MCP_DOMAIN_REASON_JSON='{"decision":"block","reason":"maestro: o plano desta ses
 #   rc 0 = record de workflow com `gate: domain` (tem o bloco `domain`); rc 1 = não.
 #   Publica dom_status, dom_names ("security, infrastructure") e dom_gate
 #   ("domain" quando o pedido não liberou e não há desfecho; senão vazio).
-#   Record de gate domain NUNCA abre gate plan, mesmo com approach pendente.
+#   Record de gate domain NUNCA abre gate plan, mesmo com approach pendente
+#   (no perfil standalone, rc 1: o record vira o gate local de plano).
 # shellcheck disable=SC2034  # dom_* são publicadas para o gate-report.sh
 maestro_domain_read() {
   local body="$1" settled="${2:-0}" d
   dom_status=""; dom_names=""; dom_gate=""
   [[ "$body" =~ \"domain\"[[:space:]]*:[[:space:]]*\{[[:space:]]*\"status\"[[:space:]]*:[[:space:]]*\"([a-z_]+)\" ]] || return 1
+  if declare -F maestro_profile_standalone >/dev/null && maestro_profile_standalone; then return 1; fi
   dom_status="${BASH_REMATCH[1]}"
   for d in security infrastructure; do
     if [[ "$body" =~ \"domain\"[[:space:]]*:[[:space:]]*\"$d\" ]]; then dom_names+="$d, "; fi

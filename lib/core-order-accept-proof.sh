@@ -41,8 +41,13 @@ _order_accept_require_proof() { # <proj-dono> → rc 0 se MAESTRO_ACCEPT_REQUIRE
   # desenho pede) > default DESLIGADO — MESMA precedência de
   # `_habits_enabled_sensors` (lib/cmd-habits.sh), só que aqui é um booleano.
   local proj="$1" v yline
+  # Wish #72: no perfil `standalone` (hooks/lib/profile.sh) não há Spock para
+  # assinar — o aceite vale com o recibo local de evidência, e a chave do yaml
+  # não liga a exigência. A env var explícita continua valendo (teste/CI).
   if [[ -n "${MAESTRO_ACCEPT_REQUIRE_PROOF+x}" ]]; then
     v="$MAESTRO_ACCEPT_REQUIRE_PROOF"
+  elif _order_accept_profile_standalone; then
+    v=""
   elif [[ -f "$proj/.maestro.yaml" ]]; then
     yline=$(awk '/^accept_require_proof:/ { sub(/^accept_require_proof:[ \t]*/, ""); sub(/[ \t]*#.*$/, ""); print; exit }' \
       "$proj/.maestro.yaml" 2>/dev/null) || yline=""
@@ -54,6 +59,12 @@ _order_accept_require_proof() { # <proj-dono> → rc 0 se MAESTRO_ACCEPT_REQUIRE
     1 | true | yes | on) return 0 ;;
     *) return 1 ;;
   esac
+}
+
+_order_accept_profile_standalone() { # → rc 0 se o perfil vigente é standalone (wish #72)
+  declare -F maestro_profile_standalone >/dev/null \
+    || source "${REPO_DIR:-}/hooks/lib/profile.sh" 2>/dev/null || return 1
+  maestro_profile_standalone
 }
 
 # ------------------------------------------------------------------- âncora de confiança
