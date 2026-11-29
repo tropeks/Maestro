@@ -81,6 +81,7 @@ POISON_ENV=(
   "MAESTRO_LOG_FILE=$POISON_HOME/nao-existe-logs/routing.jsonl"
   "MAESTRO_LOG_MAX_BYTES=1"
   "MAESTRO_PLUGIN_ROOT=$POISON_HOME/nao-existe-plugin"
+  "MAESTRO_PROFILE=standalone"
   "MAESTRO_ROUTING_TABLE=$POISON_HOME/nao-existe-routing.yaml"
   "MAESTRO_SESSIONS_DIR=$POISON_HOME/nao-existe-sessions"
   "MAESTRO_STYLE_FILE=$POISON_HOME/nao-existe-style.md"

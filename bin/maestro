@@ -1530,6 +1530,13 @@ _record_lib_load() { # carrega lib/core-record.sh — uma vez, degradando por co
 
 # ----------------------------------------------------------------------- doctor
 
+check_profile() { # wish #72: qual perfil vale (vulcan|standalone) e de onde veio
+  # shellcheck source=hooks/lib/profile.sh
+  source "$REPO_DIR/hooks/lib/profile.sh" 2>/dev/null || { report warn "perfil" "hooks/lib/profile.sh ausente"; return 0; }
+  maestro_profile_resolve
+  report ok "perfil: $MAESTRO_PROFILE_VAL ($MAESTRO_PROFILE_FROM)"
+}
+
 doctor() {
   local ci=0
   while [[ $# -gt 0 ]]; do
@@ -1622,6 +1629,7 @@ doctor() {
       "não consigo escrever em $MAESTRO_HOME (fix: cheque permissões ou exporte MAESTRO_HOME)"
   fi
 
+  check_profile
   _record_lib_load; check_records
   check_briefs
   check_habit_guides
