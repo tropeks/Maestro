@@ -937,6 +937,18 @@ maestro conduct --session <id> --domain-decision '<json da decisão>'
   o comando manual sempre roda (`UPD_MANUAL=1`). Costuras de teste: `MAESTRO_UPDATE_REPO`,
   `MAESTRO_UPDATE_REMOTE`, `MAESTRO_UPDATE_BRANCH`, `MAESTRO_UPDATE_INTERVAL`.
 
+### `maestro run` (E31/S-3101, INTENT v7)
+
+- `maestro run <tarefa>`: cria `.maestro/runs/<id>/` em `fila`, destaca o supervisor e imprime só o id (exit 0).
+  O supervisor espera vaga, roda `claude -p <brief> --max-turns N --output-format stream-json --verbose
+  [--allowedTools <permissions.allow do .claude/settings.json>]` no diretório do projeto e escreve
+  `estado`, `motivo` e `relatorio.md` (≤20 linhas). Nunca `--dangerously-skip-permissions`.
+- `maestro run --status`: uma linha por run, `<id>  <estado>  <tarefa até 60 B>`.
+- `maestro run --relatorio <id>`: imprime o relatório; id inválido ou run sem relatório sai 1.
+- Tetos (env > `.maestro/run.conf` > padrão): `MAESTRO_RUN_TETO`/`teto=` 2,
+  `MAESTRO_RUN_TURNOS`/`turnos=` 40, `MAESTRO_RUN_SEGUNDOS`/`segundos=` 1800. Tempo estourado encerra o
+  grupo de processos do `claude`; `error_max_turns` no transcrito vira `estourou`.
+
 ### `maestro doctor`
 **Checagem S-1709 (E17):** `doctor` compara `meta.repository.revision` de `docs/assets/architecture.json` (quando o projeto o declara) com o commit da última tag git **ou com o pai dele** (rito desde a v1.14.2: o retrato é pinado no commit de release, commitado em seguida, e a tag vai no commit do diagrama — quem está exatamente na tag já tem o retrato certo) — divergência é warn acionável ("regenere com archify"), ausência é skip; nunca falha o doctor.
 
