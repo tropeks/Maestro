@@ -19,6 +19,21 @@ _intent_action_missing() { # <ação> <arquivo> → mensagem "sem direção"; rc
   esac
 }
 
+_intent_write_v1() { # <proj> <sid> <arquivo> <corpo> — carimba v1 sobre o corpo e grava (apaga o corpo)
+  local proj="$1" sid="$2" f="$3" bt="$4" bh head_sha
+  bh=$(sha256sum < "$bt" 2>/dev/null | head -c 8) || bh="none"
+  head_sha=$(git -C "$proj" rev-parse HEAD 2>/dev/null) || head_sha="none"
+  {
+    printf '<!-- maestro-intent v1\n'
+    printf 'version: 1\nts: %s\nhead: %s\n' "$(date -Iseconds)" "$head_sha"
+    printf 'author_session: %s\nhash: %s\n' "${sid:-desconhecido}" "$bh"
+    printf -- '-->\n'
+    cat "$bt"
+  } > "$f.tmp.$$" && mv -f "$f.tmp.$$" "$f" \
+    || { rm -f "$f.tmp.$$" "$bt" 2>/dev/null; die env "falha ao gravar $f" "" 2; }
+  rm -f "$bt" 2>/dev/null || :
+}
+
 _intent_action_init() { # <proj> <sid> <arquivo> — cria o gabarito de seis seções (E22)
   local proj="$1" sid="$2" f="$3"
   [[ -f "$f" ]] && die validation "já existe direção em $f" \
@@ -48,18 +63,7 @@ ordens citam, não um contador de saves.
 
 ## Fora de escopo
 TEMPLATE
-  local bh head_sha
-  bh=$(sha256sum < "$bt" 2>/dev/null | head -c 8) || bh="none"
-  head_sha=$(git -C "$proj" rev-parse HEAD 2>/dev/null) || head_sha="none"
-  {
-    printf '<!-- maestro-intent v1\n'
-    printf 'version: 1\nts: %s\nhead: %s\n' "$(date -Iseconds)" "$head_sha"
-    printf 'author_session: %s\nhash: %s\n' "${sid:-desconhecido}" "$bh"
-    printf -- '-->\n'
-    cat "$bt"
-  } > "$f.tmp.$$" && mv -f "$f.tmp.$$" "$f" \
-    || { rm -f "$f.tmp.$$" "$bt" 2>/dev/null; die env "falha ao gravar $f" "" 2; }
-  rm -f "$bt" 2>/dev/null || :
+  _intent_write_v1 "$proj" "$sid" "$f" "$bt"
   log_event intent ${sid:+session_id="$sid"} n=1 via=manual
   printf 'direção criada: %s (v1, sem conteúdo ainda)\n' "$f"
   printf '  preencha as seis seções e confira com: maestro intent --check\n'
