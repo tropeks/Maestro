@@ -287,6 +287,10 @@ maestro-decide --session <session_id>          # OBRIGATÓRIO — valor injetado
                [--fronts "a/ b/;c/"] [--measures]
 ```
 - Valida contra `routing-table.yaml` (workflow precisa existir; `mode≠direct` exige `--agents`; agentes precisam existir no roster). `--reason` truncado em **120 caracteres** com aviso (mitigação de vazamento de prompt).
+- **Maestro#79 — `trigger: explicit`:** workflow assim (`explorar`) é recusado com exit 1 se a
+  sessão não tem `~/.maestro/pedidos/<sessão>.<workflow>` (escrita só pelo `user-prompt-submit.sh`
+  ao ver `/explorar`, `/maestro:explorar` ou `#explorar` no prompt). Workflow com `exploration`
+  recusa `--mode direct` e imprime o N de propostas a disparar.
 - **E17/S-1701 — regência:** `--depth` default `standard`; `--profile` **obrigatório
   SSE `--depth day-zero`** (presente com outro `depth` é erro de validação). `--brief`
   exige os três marcadores `essencia:`/`impacto:`/`approach:` — cada um ≤200 chars

@@ -108,6 +108,27 @@ bytes, teto de 8000 (API_SPEC §1). Na disputa por orçamento, gates e bindings
 são os últimos a ceder (são instrução de ação); heurísticas e roster cedem
 primeiro (são referência).
 
+#### Emenda (tropeks/Maestro#79, 2026-11-30) — `exploration`, `n` e `trigger` no workflow
+
+```yaml
+workflows:
+  explorar: {steps: [propose, compare], gate: none, exploration: parallel, n: 3, trigger: explicit}
+bindings:
+  propose: agent:engenheiro
+  compare: agent:revisor
+```
+
+- `exploration: parallel` (único valor): N subagentes propõem cada um a sua solução, sem ver a
+  do outro; o `compare` (revisor, que não escreveu nenhuma) devolve a tabela risco · custo ·
+  complexidade · reversibilidade · evidência e recomenda uma. Procedimento: `commands/explorar.md`.
+- `n`: inteiro de 2 a 5, padrão 3. `exploration` sem `trigger: explicit` reprova no doctor.
+- `trigger: explicit` (único valor): o workflow fica fora da injeção do SessionStart e o
+  `maestro decide` o recusa (exit 1) sem a marca `~/.maestro/pedidos/<sessão>.<workflow>`, que só
+  o hook UserPromptSubmit escreve quando o prompt do dono começa com `/explorar` ou
+  `/maestro:explorar`, ou traz `#explorar`.
+- O desfecho de `explorar` sai do "custo por tarefa aceita" do retro e ganha a linha
+  "custo da exploração" (rodadas, total e média em tokens inteiros).
+
 ### 2. `.maestro.yaml` (raiz de cada repo de projeto — opcional)
 
 ```yaml

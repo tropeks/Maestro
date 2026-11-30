@@ -49,6 +49,14 @@ workflows:
   # sumiam da métrica (ROUTING_EVAL R7). Reusam bindings já validados.
   verify:     {steps: [qa], gate: none}
   codereview: {steps: [review], gate: none}
+  # explorar (wish Maestro#79, radar #08 item 5): para decisão cara de reverter,
+  # N subagentes propõem cada um a sua solução, sem ver a do outro, e um revisor
+  # que não escreveu nenhuma compara (risco, custo, complexidade,
+  # reversibilidade, evidência) e recomenda uma. `trigger: explicit`: nunca
+  # automático. Fica fora da injeção do SessionStart (o roteador não o vê) e o
+  # `maestro decide` o recusa sem o pedido do dono na sessão (/explorar,
+  # /maestro:explorar ou #explorar no prompt). Procedimento: commands/explorar.md.
+  explorar:   {steps: [propose, compare], gate: none, exploration: parallel, n: 3, trigger: explicit}
 # ---------------------------------------------------------------------------
 # bindings (S-401) — step → o que EXECUTA o step. Sem isto, `investigate` é uma
 # palavra solta e o Claude adivinha; com isto, o step vira comando verificável
@@ -120,6 +128,10 @@ bindings:
   # auditoria OWASP + STRIDE. Não há agente de segurança no roster (ADR-004) e
   # o superpowers não cobre segurança; é o caso puro de "ferramenta pesada".
   audit:       skill:gstack-cso
+  # explorar: quem propõe é o engenheiro (plano e trade-offs, não código final);
+  # quem compara é o revisor, read-only e autor de nenhuma das propostas.
+  propose:     agent:engenheiro
+  compare:     agent:revisor
 # ---------------------------------------------------------------------------
 # domains (E28) — gatilhos DETERMINÍSTICOS que fazem um plano de `gate: domain`
 # tocar o domínio. Quem lê: src/cli.ts (`maestro decide`), contra o brief (o
