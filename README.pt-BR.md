@@ -198,11 +198,15 @@ e PR fluem sem pergunta — com a decisão registrada.
 ## Instalar
 
 ```bash
-git clone https://github.com/tropeks/Maestro ~/dev/Maestro
+git clone https://github.com/tropeks/Maestro maestro   # qualquer pasta serve
 claude   # dentro do Claude Code:
-# /plugin marketplace add ~/dev/Maestro
+# /plugin marketplace add /caminho/do/maestro   (a pasta onde você clonou)
 # /plugin install maestro@maestro
 ```
+
+Nenhum caminho é obrigatório: o plugin roda de onde o clone estiver, e nada aponta
+para máquina ou repo nosso (a telemetria entre máquinas fica desligada até você dar
+um repo privado seu com `maestro telemetry --remote <url>`).
 
 Dependências de runtime: `bash`, `jq`, `flock` (hooks) e [Bun](https://bun.sh) (CLI), mais um `awk`
 com intervalo de regex (`gawk`; o `mawk` 1.3.4 20200120 do Debian 12 é velho demais).

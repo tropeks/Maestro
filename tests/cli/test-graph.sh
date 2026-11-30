@@ -79,6 +79,19 @@ MAESTRO_HOME="$tmp/h" MAESTRO_GRAPH_ROOTS="$tmp" MAESTRO_CLAUDE_BIN="/bin/nao-ex
 chk "claude ausente → exit 0 (rotina nunca falha barulhento)" "$rc" "0"
 grep -q 'claude ausente' "$RLOG" && ok "ausência registrada no log de operação" || bad "ausência registrada"
 
+echo "-- rotina sem MAESTRO_GRAPH_ROOTS: varre a pasta que contém o clone (wish #73)"
+# Sem caminho fixo de ninguém: o clone mora em $tmp/raiz/clone (links para os
+# binários reais); a rotina acha o projeto vizinho, e nada fora de $tmp/raiz.
+mkdir -p "$tmp/raiz/clone/bin"
+ln -s "$REFRESH" "$tmp/raiz/clone/bin/maestro-graph-refresh"
+ln -s "$BIN" "$tmp/raiz/clone/bin/maestro"
+mkproj "$tmp/raiz/vizinho" grafo stale
+: > "$FAKE_LOG"
+env -u MAESTRO_GRAPH_ROOTS MAESTRO_HOME="$tmp/h" MAESTRO_CLAUDE_BIN="$SHIM/claude" \
+  "$tmp/raiz/clone/bin/maestro-graph-refresh"
+chk "default acha só o vizinho do clone" "$(grep -c . "$FAKE_LOG")" "1"
+grep -q "vizinho" "$FAKE_LOG" && ok "e foi no vizinho" || bad "e foi no vizinho"
+
 echo "-- rotina falha/timeout: grafo intocado"
 cat > "$SHIM/claude" <<'FAKE'
 #!/usr/bin/env bash

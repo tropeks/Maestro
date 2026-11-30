@@ -227,11 +227,15 @@ flow without asking — with the decision on record.
 ## Install
 
 ```bash
-git clone https://github.com/tropeks/Maestro ~/dev/Maestro
+git clone https://github.com/tropeks/Maestro maestro   # any folder works
 claude   # inside Claude Code:
-# /plugin marketplace add ~/dev/Maestro
+# /plugin marketplace add /path/to/maestro   (the folder you cloned into)
 # /plugin install maestro@maestro
 ```
+
+No path is required: the plugin runs from wherever the clone lives, and nothing
+points at a machine or repo of ours (cross-machine telemetry stays off until you
+give it a private repo of your own with `maestro telemetry --remote <url>`).
 
 Runtime dependencies: `bash`, `jq`, `flock` (hooks) and [Bun](https://bun.sh) (CLI), plus an `awk`
 with regex intervals (`gawk`; Debian 12's `mawk` 1.3.4 20200120 is too old).

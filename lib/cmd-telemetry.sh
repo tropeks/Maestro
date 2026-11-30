@@ -47,9 +47,21 @@ _tel_cli_config_remove_remote() { # remove a linha telemetry_remote (config sem 
 
 # ------------------------------------------------------------------ ações do CLI
 
+# Sem remoto não há padrão (wish tropeks/Maestro#73, INTENT v7): o Maestro não
+# conhece repo de ninguém. A ajuda diz o que a telemetria faz e como ligar com
+# um repo privado do próprio usuário; nenhuma operação de git é tentada.
+_telemetry_config_help() {
+  printf '%s\n' \
+    '  a telemetria entre máquinas publica só os logs de roteamento (metadados) num repo git privado seu;' \
+    '  não há repo padrão: sem telemetry_remote nada sai desta máquina.' \
+    '  para ligar: crie um repo privado vazio e rode  maestro telemetry --remote <url-do-seu-repo>' \
+    '  para desligar depois:  maestro telemetry --off'
+}
+
 _telemetry_status() { # --status (default): estado legível a partir de telemetry-state
   if ! maestro_telemetry_enabled; then
     printf 'telemetria: desligada (sem telemetry_remote — maestro telemetry --remote <url>)\n'
+    _telemetry_config_help
     return 0
   fi
   local result; result=$(_tel_state_read result)
@@ -76,6 +88,7 @@ _telemetry_status() { # --status (default): estado legível a partir de telemetr
 _telemetry_push() { # --push: publica AGORA, ignorando o intervalo (ação explícita do humano)
   if ! maestro_telemetry_enabled; then
     printf 'telemetria: nada configurado (maestro telemetry --remote <url>)\n'
+    _telemetry_config_help
     exit 1
   fi
   maestro_telemetry_push --force
@@ -90,6 +103,7 @@ _telemetry_push() { # --push: publica AGORA, ignorando o intervalo (ação expl�
 _telemetry_pull() { # --pull: atualiza o clone local ($MAESTRO_HOME/telemetry) — insumo do retro --all
   if ! maestro_telemetry_enabled; then
     printf 'telemetria: nada configurado (maestro telemetry --remote <url>)\n'
+    _telemetry_config_help
     exit 1
   fi
   if ! maestro_telemetry_pull; then
