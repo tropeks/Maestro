@@ -294,6 +294,9 @@ _rt_awk() { # awk do routing table: emite KEY<TAB>valor por seção (arg 1 = arq
     }
     inwf == 1 && /^[ \t]+[A-Za-z0-9_-]+:/ {
       v = $0; sub(/[ \t]*#.*$/, "", v); v = tidy(v)
+      # Maestro#79: fluxo `trigger: explicit` (explorar) não entra no catálogo
+      # injetado — o roteador não escolhe o que não vê; só o pedido do dono o abre.
+      if (v ~ /trigger:[ \t]*explicit/) next
       if (v != "") print "WORKFLOW\t" v
       next
     }

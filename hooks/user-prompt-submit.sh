@@ -78,8 +78,9 @@ _maestro_aviso_run 2>/dev/null || :
 
 # Regra 2, aplicada de uma vez para todo o resto do script: qualquer escrita em
 # stdout (inclusive de uma edição futura distraída) cai no stderr, que o Claude
-# Code NÃO injeta no contexto.
-exec 1>&2
+# Code NÃO injeta no contexto. O fd 3 guarda o stdout só para a linha FIXA do
+# pedido de exploração (Maestro#79, abaixo): nenhum campo variável, nunca prompt.
+exec 3>&1 1>&2
 
 # E21/S-2101 — o humano respondeu: o gate deste pane deixa de estar pendente.
 # Apaga o arquivo que o Stop hook deixou para o forwarder e libera a autoridade
@@ -135,7 +136,7 @@ if [[ -d "$AGENTS_DIR" ]]; then
   [[ -n "$_roster_csv" ]] && _maestro_roster_json="[${_roster_csv%,}]"
 fi
 
-# Programa jq: lê o payload do hook e emite EXATAMENTE 7 linhas, todas já
+# Programa jq: lê o payload do hook e emite EXATAMENTE 8 linhas, todas já
 # sanitizadas na origem (o prompt não sai daqui):
 #   1. session_id, ou vazio se ausente/fora do tipo
 #   2. "1" se o prompt começa com `/` (houve override manual), senão "0"
@@ -144,6 +145,7 @@ fi
 #   5. token de `workflow` citado, ou vazio
 #   6. nome de agente do roster citado, ou vazio
 #   7. token de modelo citado (haiku/sonnet/opus), ou vazio
+#   8. "slash"|"tag" se o dono pediu exploração (Maestro#79), senão vazio
 # `?` + `// ""` + `s` blindam contra payload que não é objeto, prompt que não é
 # string (JSON aninhado) e campos ausentes.
 # O token do comando vai da barra até o PRIMEIRO espaço em branco (nunca até a
@@ -171,7 +173,9 @@ def onehit(pl; lst): ([lst[] as $t | select(pl | test("\\b" + $t + "\\b")) | $t]
 onehit($pl; ["direct","subagent","multi"]),
 onehit($pl; ["fix","feature","refactor","ship","audit","verify","codereview","custom"]),
 onehit($pl; $roster),
-onehit($pl; ["haiku","sonnet","opus"])'
+onehit($pl; ["haiku","sonnet","opus"]),
+(if ($pl | test("^/(maestro:)?explorar(?:[[:space:]]|$)")) then "slash"
+ elif ($pl | test("(^|[[:space:]])#explorar(?:[[:space:]]|$)")) then "tag" else "" end)'
 
 # jq lê o stdin direto (um fork só). Stdin vazio → saída vazia; JSON malformado
 # → rc≠0 e stderr suprimido: em ambos os casos `out` fica vazio e o hook sai 0.
@@ -182,10 +186,10 @@ out=$(jq -r --argjson roster "$_maestro_roster_json" "$_MAESTRO_JQ" 2>/dev/null)
 # Sete `read` em vez de `mapfile`: bash 3.2 (macOS) não tem mapfile, e o
 # restante do código já tem fallbacks BSD. O grupo é LHS de `||` → errexit não
 # dispara.
-sid=""; is_slash=""; cmd=""; hit_mode=""; hit_wf=""; hit_agent=""; hit_model=""
+sid=""; is_slash=""; cmd=""; hit_mode=""; hit_wf=""; hit_agent=""; hit_model=""; explorar=""
 { IFS= read -r sid; IFS= read -r is_slash; IFS= read -r cmd
   IFS= read -r hit_mode; IFS= read -r hit_wf
-  IFS= read -r hit_agent; IFS= read -r hit_model; } <<<"$out" || :
+  IFS= read -r hit_agent; IFS= read -r hit_model; IFS= read -r explorar; } <<<"$out" || :
 
 # Cinto e suspensório: revalida no shell o que o jq já filtrou. Se qualquer
 # coisa escapar (regex trocada numa edição futura, jq de outra versão), o par
@@ -195,6 +199,18 @@ if [[ ! "$hit_mode"  =~ ^(direct|subagent|multi)$ ]]; then hit_mode=""; fi
 if [[ ! "$hit_wf"    =~ ^(fix|feature|refactor|ship|audit|verify|codereview|custom)$ ]]; then hit_wf=""; fi
 if [[ ! "$hit_agent" =~ ^[a-z0-9-]+$ ]]; then hit_agent=""; fi
 if [[ ! "$hit_model" =~ ^(haiku|sonnet|opus)$ ]]; then hit_model=""; fi
+
+# Maestro#79 — pedido explícito de exploração. O workflow `explorar` é
+# `trigger: explicit`: o `maestro decide` só o abre com a marca
+# pedidos/<sessão>.explorar, e só este hook a escreve, quando o DONO pediu
+# (/explorar, /maestro:explorar ou #explorar). Com `#explorar` o prompt não
+# carrega o comando, então sai UMA linha fixa no stdout dizendo onde está o
+# procedimento (exceção à regra 2, como o aviso de run: texto literal, nada do prompt).
+if [[ "$explorar" =~ ^(slash|tag)$ && -n "$sid" ]]; then
+  if mkdir -p "$MAESTRO_HOME/pedidos" 2>/dev/null && : > "$MAESTRO_HOME/pedidos/$sid.explorar" 2>/dev/null; then
+    [[ "$explorar" == tag ]] && printf '[maestro] pedido explícito de exploração: siga /maestro:explorar (commands/explorar.md)\n' >&3 || :
+  fi
+fi
 
 # Começa com `/` → invocação manual de comando: métrica de override existente.
 if [[ "$is_slash" == "1" ]]; then

@@ -196,7 +196,7 @@ _retro_cost_line() { # <cutoff> <logs...> → a linha "-- custo por tarefa aceit
     def medido: (.tokens | type == "string" and test("^[0-9]{1,12}$"));
     def media: (map(.t) | add) as $s | ($s / length | floor);
     def grupos(k): group_by(k) | map("\(.[0] | k): \(media) (\(length))") | join(" · ");
-    map(select(type == "object" and .event == "outcome" and ($cut == "" or .ts >= $cut))) as $w |
+    map(select(type == "object" and .event == "outcome" and .workflow != "explorar" and ($cut == "" or .ts >= $cut))) as $w |
     ($w | map(select(.outcome == "accepted" and (medido | not))) | length) as $semmed |
     ($w | map(select(medido)) | sort_by(.ts)
      | reduce .[] as $e ({pend: {}, acc: [], somadas: 0, soltas: 0};
@@ -217,6 +217,24 @@ _retro_cost_line() { # <cutoff> <logs...> → a linha "-- custo por tarefa aceit
       + " · não aceitas somadas: \($r.somadas) · sem aceita depois: \($pend + $r.soltas)\($sm)"
     end
   ' "$@" 2>/dev/null || echo "-- custo por tarefa aceita: sem dado (log ilegível)"
+  return 0
+}
+
+# ------------------------------------------ custo da exploração (Maestro#79)
+# O fluxo `explorar` gasta N propostas para UMA decisão e não entrega código: no
+# custo por tarefa aceita ele distorceria a média dos outros fluxos. Sai daquela
+# linha e ganha esta: toda rodada medida, aceita ou não, em tokens inteiros.
+_retro_explore_line() { # <cutoff> <logs...> → a linha "-- custo da exploração"
+  local cutoff="$1"; shift
+  jq -rs --arg cut "$cutoff" '
+    map(select(type == "object" and .event == "outcome" and .workflow == "explorar" and ($cut == "" or .ts >= $cut))) as $w |
+    ($w | map(select(.tokens | type == "string" and test("^[0-9]{1,12}$")) | .tokens | tonumber)) as $t |
+    if ($w | length) == 0 then "-- custo da exploração: nenhuma rodada na janela"
+    elif ($t | length) == 0 then "-- custo da exploração: \($w | length) rodada(s), sem medida"
+    else "-- custo da exploração: \($w | length) rodada(s), \($t | add) tokens, média \(($t | add) / ($t | length) | floor)"
+      + (if ($w | length) > ($t | length) then " · \(($w | length) - ($t | length)) sem medida" else "" end)
+    end
+  ' "$@" 2>/dev/null || echo "-- custo da exploração: sem dado (log ilegível)"
   return 0
 }
 
@@ -338,6 +356,7 @@ cmd_retro() { # S-1002 + S-1004: o relatório que fecha o loop de aprendizado
   _retro_print_header "$days" "$cutoff" "$degrade" "$RETRO_ROUTABLE_WARN" "$RETRO_TEL_MSG" "$RETRO_MACHINE_LINE"
   _retro_jq_report "$cutoff" "$routable_json" "$degrade" "${RETRO_LOGS[@]}"
   _retro_cost_line "$cutoff" "${RETRO_LOGS[@]}"
+  _retro_explore_line "$cutoff" "${RETRO_LOGS[@]}"
   _retro_unused_workflows "$cutoff" "${RETRO_LOGS[@]}"
   _retro_signals "$cutoff" "$rt" "$days" "$degrade" "$routable_json" "${RETRO_LOGS[@]}"
   return 0

@@ -383,6 +383,14 @@ if (!isObj(d)) {
       if (g !== undefined && !GATES.includes(g))
         errs.push("workflows." + w + ".gate fora de " + GATES.join("|") + " (achado: " + JSON.stringify(g) + ")");
       if (g === "domain") usesDomain = true;
+      // Maestro#79: exploração em paralelo tem N de 2 a 5 e nunca é automática.
+      if (isObj(e) && e.exploration !== undefined) {
+        if (e.exploration !== "parallel") errs.push("workflows." + w + ".exploration fora de parallel");
+        if (!(Number.isInteger(e.n) && e.n >= 2 && e.n <= 5)) errs.push("workflows." + w + ".n deve ser inteiro de 2 a 5");
+        if (e.trigger !== "explicit") errs.push("workflows." + w + " com exploration exige trigger: explicit");
+      }
+      if (isObj(e) && e.trigger !== undefined && e.trigger !== "explicit")
+        errs.push("workflows." + w + ".trigger fora de explicit");
     }
     if (d.domains !== undefined) {
       if (!isObj(d.domains)) errs.push("domains existe mas não é mapa");

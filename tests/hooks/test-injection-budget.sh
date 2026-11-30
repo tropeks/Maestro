@@ -9,7 +9,13 @@
 # commit POR QUÊ.
 set -u
 
-RATCHET=7308   # DESCIDA deliberada 7310→7308 em 2026-09-22 (ordem 039): H9 nasce
+RATCHET=7351   # BUMP deliberado 7308→7351 em 2026-11-30 (wish Maestro#79): +43B
+               # medidos = as duas linhas de bindings do fluxo `explorar`
+               # (propose → engenheiro, compare → revisor), que o doctor exige
+               # para todo step. O workflow em si NÃO entra na injeção (o
+               # session-start pula `trigger: explicit`, e o roteador não escolhe
+               # o que não vê), por isso o custo para nas duas linhas.
+# Histórico: 7308 = DESCIDA deliberada 7310→7308 em 2026-09-22 (ordem 039): H9 nasce
                # (config/routing-table.yaml, execution_heuristics) — a régua de
                # QUAL effort/omitClaudeMd cada agente recebe quando essa mudança
                # de frontmatter acontecer (H9 não muda nenhum agente por si; só

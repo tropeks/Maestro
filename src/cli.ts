@@ -188,6 +188,10 @@ interface RoutingTable {
   // E28 — gatilhos determinísticos por domínio (seção `domains:`). null = a
   // tabela não declara nenhum; `gate: domain` sem esta seção é erro de config.
   domains: DomainTriggerMap | null;
+  // Maestro#79 — workflows `trigger: explicit` (só por pedido do dono) e o N
+  // das propostas de cada workflow `exploration: parallel`.
+  explicit: string[];
+  exploreN: Record<string, number>;
 }
 
 function loadRoutingTable(): RoutingTable {
@@ -237,13 +241,18 @@ function loadRoutingTable(): RoutingTable {
   // ou sem `gate` string degrada para "none": o enforcement do --brief só age
   // quando o YAML declara "plan" explicitamente.
   const gates: Record<string, string> = {};
+  const explicit: string[] = [];
+  const exploreN: Record<string, number> = {};
   for (const name of workflows) {
     const entry = workflowsMap[name];
-    const g =
+    const e =
       entry && typeof entry === "object" && !Array.isArray(entry)
-        ? (entry as Record<string, unknown>).gate
-        : undefined;
-    gates[name] = typeof g === "string" ? g : "none";
+        ? (entry as Record<string, unknown>)
+        : {};
+    gates[name] = typeof e.gate === "string" ? e.gate : "none";
+    if (e.trigger === "explicit") explicit.push(name);
+    if (e.exploration === "parallel")
+      exploreN[name] = typeof e.n === "number" && Number.isInteger(e.n) ? e.n : 3;
   }
 
   const gate = table?.gate as Record<string, unknown> | undefined;
@@ -258,7 +267,7 @@ function loadRoutingTable(): RoutingTable {
     );
   }
 
-  return { workflows, gateMode, gates, domains };
+  return { workflows, gateMode, gates, domains, explicit, exploreN };
 }
 
 // ------------------------------------------- diretoria por domínio (E28)
@@ -1165,6 +1174,19 @@ function cmdDecide(args: Args): number {
     );
   }
 
+  // Maestro#79 — `trigger: explicit`: o roteador nunca escolhe sozinho. Só abre
+  // se o hook UserPromptSubmit viu o pedido do dono NESTA sessão (/explorar,
+  // /maestro:explorar ou #explorar) e deixou a marca em pedidos/.
+  if (
+    table.explicit.includes(workflow) &&
+    !existsSync(join(maestroHome(), "pedidos", `${session}.${workflow}`))
+  ) {
+    throw invalid(
+      `workflow '${workflow}' só abre por pedido explícito do dono, e esta sessão não tem`,
+      "o dono pede com /explorar, /maestro:explorar ou #explorar no prompt; roteie por outro workflow",
+    );
+  }
+
   // --mode
   const modeRaw = requireValue(args, "mode");
   if (!modeRaw) {
@@ -1177,6 +1199,13 @@ function cmdDecide(args: Args): number {
     );
   }
   const mode = modeRaw as Mode;
+  const exploreN = table.exploreN[workflow];
+  if (exploreN !== undefined && mode === "direct") {
+    throw invalid(
+      `workflow '${workflow}' exige subagentes: as ${exploreN} propostas saem de contextos separados`,
+      "use --mode subagent --agents engenheiro (commands/explorar.md)",
+    );
+  }
 
   // --agents
   const agentsRaw = requireValue(args, "agents");
@@ -1539,6 +1568,12 @@ function cmdDecide(args: Args): number {
       `válida até ${expires} (TTL ${humanDuration(ttlSeconds())})\n`,
   );
   if (domainOut) process.stdout.write(domainOut.text);
+  if (exploreN !== undefined) {
+    process.stdout.write(
+      `exploração: ${exploreN} propostas em paralelo, uma por subagente, nenhuma vê a outra; ` +
+        "depois a comparação (commands/explorar.md)\n",
+    );
+  }
   return 0;
 }
 
