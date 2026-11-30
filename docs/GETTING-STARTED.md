@@ -9,10 +9,10 @@ code project and for a service that is not code (a report, a document, a spreads
 Dependencies: `git`, `bash`, `jq`, `flock`, `gawk` and [Bun](https://bun.sh), plus Claude Code.
 
 ```bash
-git clone https://github.com/tropeks/Maestro ~/dev/Maestro
-ln -s ~/dev/Maestro/bin/maestro ~/.local/bin/maestro   # the CLI on your PATH
+git clone https://github.com/tropeks/Maestro maestro   # any folder works
+ln -s "$PWD/maestro/bin/maestro" ~/.local/bin/maestro   # the CLI on your PATH
 claude   # inside Claude Code:
-# /plugin marketplace add ~/dev/Maestro
+# /plugin marketplace add /path/to/maestro   (the folder you cloned into)
 # /plugin install maestro@maestro
 ```
 

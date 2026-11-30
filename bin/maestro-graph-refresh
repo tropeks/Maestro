@@ -6,7 +6,8 @@
 # hooks continuam bash puro e sem rede. Instalação típica (1x por máquina):
 #   (crontab -l 2>/dev/null; echo '7 3 * * 1 <repo>/bin/maestro-graph-refresh') | crontab -
 #
-# O que faz: varre $MAESTRO_GRAPH_ROOTS (default ~/dev) por graphify-out/
+# O que faz: varre $MAESTRO_GRAPH_ROOTS (default: a pasta que contém o clone do
+# Maestro, onde quer que ele esteja; wish tropeks/Maestro#73) por graphify-out/
 # graph.json; para cada grafo STALE (maestro graph --check), roda o update
 # incremental numa sessão headless, com timeout. Grafo fresco/ausente = pulo.
 # Log de operação em $MAESTRO_HOME/logs/graph-refresh.log (nunca o routing.jsonl
@@ -20,7 +21,7 @@ set -u
 SELF="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 MAESTRO="$SELF/maestro"
 MAESTRO_HOME="${MAESTRO_HOME:-$HOME/.maestro}"
-ROOTS="${MAESTRO_GRAPH_ROOTS:-$HOME/dev}"
+ROOTS="${MAESTRO_GRAPH_ROOTS:-$(dirname "$(dirname "$SELF")")}"
 MAXPROJ="${MAESTRO_GRAPH_MAX:-3}"
 TIMEOUT="${MAESTRO_GRAPH_TIMEOUT:-900}"
 CLAUDE_BIN="${MAESTRO_CLAUDE_BIN:-claude}"

@@ -9,10 +9,10 @@ de código e para serviço que não é código (relatório, documento, planilha)
 Dependências: `git`, `bash`, `jq`, `flock`, `gawk` e [Bun](https://bun.sh), mais o Claude Code.
 
 ```bash
-git clone https://github.com/tropeks/Maestro ~/dev/Maestro
-ln -s ~/dev/Maestro/bin/maestro ~/.local/bin/maestro   # o CLI no PATH
+git clone https://github.com/tropeks/Maestro maestro   # qualquer pasta serve
+ln -s "$PWD/maestro/bin/maestro" ~/.local/bin/maestro   # o CLI no PATH
 claude   # dentro do Claude Code:
-# /plugin marketplace add ~/dev/Maestro
+# /plugin marketplace add /caminho/do/maestro   (a pasta onde você clonou)
 # /plugin install maestro@maestro
 ```
 

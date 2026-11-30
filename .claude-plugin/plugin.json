@@ -1,7 +1,7 @@
 {
   "name": "maestro",
   "version": "1.26.0",
-  "description": "Camada de roteamento MoE para Claude Code: hooks deterministicos + routing table + roster de agentes. Trilhos deterministicos, IA nas bordas.",
+  "description": "Camada de roteamento MoE para Claude Code: hooks deterministicos + routing table + roster de agentes. Trilhos deterministicos, IA nas bordas. Instale de qualquer clone, sem caminho fixo: /plugin marketplace add <pasta-do-clone> e /plugin install maestro@maestro.",
   "author": {
     "name": "Romulo"
   }
