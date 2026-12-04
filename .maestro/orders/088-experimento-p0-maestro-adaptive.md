@@ -30,6 +30,12 @@ Regra da subtração: este experimento só mede; nenhum perfil vira padrão sem 
 - fora: as 40 corridas (turno 2, depois de o Diretor ler o ensaio); mudar o perfil padrão do Maestro; mexer em `hooks/` ou `src/` do Maestro além do que o perfil adaptive precisar ler por variável ou config do próprio experimento; push, PR ou escrita em repo real fora deste branch.
 - relatório: pela Ponte (`director_report`), os cinco rótulos.
 
+## Nota do Diretor (04/12, run 01M90D0BB0XQQRWGE3TGY4DA21 cancelado)
+O run pediu 5 vezes `env <VAR>=<valor> scripts/experimentos/p0.sh --validar <issue>`, uma por issue, e seguiu depois de cada negativa. A Ponte redige atribuição de variável na linha do comando; o Diretor não aprova o que chegou redigido. O trabalho do run está commitado neste branch. Ao retomar:
+- o `p0.sh` recebe os caminhos por FLAG (`--repo-fonte`, `--plugin-fonte`, `--issues`, `--corridas`, `--tmp`), nunca por variável de ambiente na linha; nenhum comando seu começa com `env` ou `VAR=`;
+- uma negativa do Diretor vale para a forma do comando: mude a forma antes de pedir de novo, não repita para o próximo item;
+- valide uma issue, e só depois as outras, num único comando que itera dentro do script.
+
 > **Log e escrita:** log de suíte e saída de espera vão para a pasta temporária do próprio run, /tmp/claude-<uid>/<cwd codificado>, nunca /tmp solto; escrita só com Edit ou Write.
 
 > **Headless:** nunca encerre a resposta esperando uma notificação. Suíte em segundo plano se espera por laço até a linha rc= no log; só depois se relata.
