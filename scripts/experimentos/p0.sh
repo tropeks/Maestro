@@ -2,17 +2,19 @@
 # scripts/experimentos/p0.sh — executor do experimento P0 (ordem 088).
 # Protocolo: docs/experimentos/p0-adaptive/PROTOCOLO.md. Só mede.
 #
-#   p0.sh <issue> <perfil>          uma corrida (nativo|lite|completo|adaptive)
-#   p0.sh --validar <issue>         o conferidor falha na base e passa na solução?
-#   p0.sh --conferir-json <arq>     a corrida passa no esquema?
+#   p0.sh [flags] <issue> <perfil>      uma corrida (nativo|lite|completo|adaptive)
+#   p0.sh [flags] --validar <issue...>  o conferidor falha na base e passa na solução?
+#                                       `todas` = todas as issues, uma a uma
+#   p0.sh --conferir-json <arq>         a corrida passa no esquema?
 #
 # Cria um worktree descartável no sha base FORA dos repos reais, roda o perfil
 # headless com orçamento fixo, mede, verifica por fora, grava um JSON e apaga o
 # worktree. Nunca faz push nem PR; do repo fonte só lê (archive, rev-parse).
 #
-# Ambiente: P0_TMP, P0_MODELO, P0_TURNOS, P0_SEGUNDOS, P0_MANTER=1, P0_CORRIDAS,
-# P0_ISSUES, P0_CONFERIDORES, P0_REPO_FONTE, P0_PLUGIN_FONTE, P0_PLUGIN_REF,
-# P0_CLAUDE_BIN (costura de teste).
+# Flags de caminho: --repo-fonte --plugin-fonte --issues --corridas --tmp
+#                   --conferidores --claude (binário; no teste, o falso)
+# Flags de corrida: --plugin-ref --modelo --turnos --segundos --manter --paralelo
+# Flag do --validar: --com-suite (lista também a regressão esperada)
 set -u
 
 AQUI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -21,16 +23,19 @@ DOCS="$REPO/docs/experimentos/p0-adaptive"
 # shellcheck source=p0-pontuar.sh
 source "$AQUI/p0-pontuar.sh"
 
-ISSUES="${P0_ISSUES:-$DOCS/issues.json}"
-CORRIDAS="${P0_CORRIDAS:-$DOCS/corridas}"
-CONFERIDORES="${P0_CONFERIDORES:-$AQUI/conferidores}"
-FONTE="${P0_REPO_FONTE:-$REPO}"
-PLUGIN_FONTE="${P0_PLUGIN_FONTE:-$REPO}"
-PLUGIN_REF="${P0_PLUGIN_REF:-HEAD}"
-MODELO="${P0_MODELO:-claude-sonnet-5-5}"
-TURNOS="${P0_TURNOS:-60}"
-SEGUNDOS="${P0_SEGUNDOS:-1200}"
-CLAUDE_BIN="${P0_CLAUDE_BIN:-claude}"
+ISSUES="$DOCS/issues.json"
+CORRIDAS="$DOCS/corridas"
+CONFERIDORES="$AQUI/conferidores"
+FONTE="$REPO"
+PLUGIN_FONTE="$REPO"
+PLUGIN_REF=HEAD
+MODELO=claude-sonnet-5-5
+TURNOS=60
+SEGUNDOS=1200
+CLAUDE_BIN=claude
+RAIZ_TMP="${TMPDIR:-/tmp}"
+MANTER=0
+COM_SUITE=0
 FERRAMENTAS='Read,Glob,Grep,Edit,Write,MultiEdit,NotebookEdit,Agent,Task,Skill,TodoWrite,Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(ls:*),Bash(cat:*),Bash(grep:*),Bash(rg:*),Bash(find:*),Bash(sed -n:*),Bash(head:*),Bash(tail:*),Bash(wc:*),Bash(jq:*),Bash(mkdir:*),Bash(chmod +x:*),Bash(bash -n:*),Bash(bash tests/:*)'
 
 erro() { printf 'p0: %s\n' "$1" >&2; exit "${2:-1}"; }
@@ -50,11 +55,11 @@ carregar() { # <issue> → BASE, SOLUCAO, CONFERIDOR
 }
 
 area_nova() { # <rótulo> → AREA, fora do repo fonte; apagada na saída
-  local raiz="${P0_TMP:-${TMPDIR:-/tmp}}" real
-  mkdir -p "$raiz" || erro "não crio $raiz" 2
-  real=$(cd -P "$raiz" && pwd)
+  local real
+  mkdir -p "$RAIZ_TMP" || erro "não crio $RAIZ_TMP" 2
+  real=$(cd -P "$RAIZ_TMP" && pwd)
   case "$real/" in
-    "$(cd -P "$FONTE" && pwd)"/*|"$(cd -P "$REPO" && pwd)"/*) erro "P0_TMP dentro de um repo real" ;;
+    "$(cd -P "$FONTE" && pwd)"/*|"$(cd -P "$REPO" && pwd)"/*) erro "--tmp dentro de um repo real" ;;
   esac
   AREA=$(mktemp -d "$real/p0-$1.XXXXXX") || erro "mktemp falhou" 2
   trap limpar EXIT
@@ -63,12 +68,12 @@ area_nova() { # <rótulo> → AREA, fora do repo fonte; apagada na saída
 
 limpar() {
   [[ -n "${AREA:-}" && -d "$AREA" ]] || return 0
-  if [[ "${P0_MANTER:-0}" == 1 ]]; then printf 'p0: área mantida em %s\n' "$AREA" >&2
+  if [[ "$MANTER" == 1 ]]; then printf 'p0: área mantida em %s\n' "$AREA" >&2
   else chmod -R u+w "$AREA" 2>/dev/null; rm -rf "$AREA"; fi
 }
 
-falhas_da_base() { # <issue> → arquivo com as falhas da base (cache por sha em P0_TMP)
-  local cache="${P0_TMP:-${TMPDIR:-/tmp}}/p0-cache/$1-$BASE"
+falhas_da_base() { # <issue> → arquivo com as falhas da base (cache por sha em --tmp)
+  local cache="$RAIZ_TMP/p0-cache/$1-$BASE"
   if [[ ! -f "$cache.falhas" ]]; then
     mkdir -p "${cache%/*}"
     p0_extrair "$FONTE" "$BASE" "$AREA/base-suite" || erro "extração da base falhou" 2
@@ -95,7 +100,7 @@ correr() { # <issue> <perfil>
   wt="$AREA/wt"
   p0_extrair "$FONTE" "$BASE" "$wt" || erro "extração do worktree falhou" 2
   p0_extrair "$FONTE" "$BASE" "$AREA/base" || erro "extração da base falhou" 2
-  mkdir -p "$AREA/tmp" "$AREA/mhome"
+  mkdir -p "$AREA/tmp" "$AREA/mhome/sessions" # como numa instância instalada
 
   local -a amb=(TMPDIR="$AREA/tmp") extra=()
   case "$perfil" in
@@ -124,11 +129,22 @@ correr() { # <issue> <perfil>
      > "$AREA/transcrito.jsonl" 2> "$AREA/claude.stderr" || rc=$?
   seg=$(( $(date +%s) - ini ))
 
-  jq -n -R --arg wt "$wt" --arg tmp "$AREA/tmp" --arg plug "$plug" -f "$AQUI/p0-medir.jq" \
-    "$AREA/transcrito.jsonl" > "$AREA/medida.json" || erro "medição falhou (rode com P0_MANTER=1)" 2
+  jq -n -R --arg wt "$wt" --arg tmp "$AREA/tmp" --arg plug "$plug" --arg area "$AREA" \
+    --argjson reais "$(repos_reais)" -f "$AQUI/p0-medir.jq" \
+    "$AREA/transcrito.jsonl" > "$AREA/medida.json" || erro "medição falhou (rode com --manter)" 2
 
   pontuar "$id" "$wt"
   gravar "$id" "$perfil" "$plug_sha" "$rc" "$seg" "${opcoes[@]}"
+}
+
+repos_reais() { # → lista JSON das árvores que contêm a solução (lê-las contamina)
+  local r comum
+  {
+    for r in "$FONTE" "$REPO" "$PLUGIN_FONTE"; do
+      (cd -P "$r" && pwd)
+      comum=$(git -C "$r" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) && printf '%s\n' "${comum%/.git}"
+    done
+  } | sort -u | jq -R -s 'split("\n") | map(select(length > 1))'
 }
 
 pontuar() { # <issue> <worktree> → CONF_RC, WORKFLOWS, MUDADOS e as listas de falhas
@@ -144,13 +160,8 @@ pontuar() { # <issue> <worktree> → CONF_RC, WORKFLOWS, MUDADOS e as listas de 
   p0_suite "$AREA/nota-suite" "$AREA/amb-suite" "$AREA/suite.log" > "$AREA/falhas.agora"
   p0_menos "$AREA/falhas.agora" "$AREA/falhas.base" > "$AREA/falhas.novas"
   # regressões: os testes DA BASE contra o código entregue
-  if diff -rq --no-dereference "$AREA/base/tests" "$wt/tests" >/dev/null 2>&1; then
-    cp "$AREA/falhas.agora" "$AREA/falhas.regr"
-  else
-    rm -rf "$AREA/nota-regr/tests"
-    [[ -d "$AREA/base/tests" ]] && cp -a "$AREA/base/tests" "$AREA/nota-regr/tests"
-    p0_suite "$AREA/nota-regr" "$AREA/amb-regr" "$AREA/regr.log" > "$AREA/falhas.regr"
-  fi
+  p0_regressao "$AREA/base" "$wt" "$AREA/nota-regr" "$AREA/amb-regr" "$AREA/regr.log" "$AREA/falhas.agora" \
+    > "$AREA/falhas.regr"
   campo "$id" '.regressao_esperada // [] | .[]' > "$AREA/esperadas"
   p0_menos "$AREA/falhas.regr" "$AREA/falhas.base" > "$AREA/regr.parcial"
   p0_menos "$AREA/regr.parcial" "$AREA/esperadas" > "$AREA/regressoes"
@@ -192,7 +203,7 @@ conferir_json() { # <arquivo>
   [[ -z "$erros" ]] || { printf '%s\n' "$erros" >&2; return 1; }
 }
 
-validar() { # <issue> — base reprova, solução aprova; com P0_VALIDAR_SUITE=1 lista a regressão esperada
+validar() { # <issue> — base reprova, solução aprova; com --com-suite lista a regressão esperada
   local id="$1" rb=0 rs=0
   carregar "$id"
   git -C "$FONTE" cat-file -e "$SOLUCAO^{commit}" 2>/dev/null || erro "solução ausente em $FONTE"
@@ -204,20 +215,74 @@ validar() { # <issue> — base reprova, solução aprova; com P0_VALIDAR_SUITE=1
   p0_conferir "$CONFERIDOR" "$AREA/solucao-conf" "$AREA/amb-s" "$AREA/conf-solucao.log" || rs=$?
   printf '%s: base rc=%s · solução rc=%s\n' "$id" "$rb" "$rs"
   if (( rs != 0 )); then printf -- '-- solução:\n'; tail -n 20 "$AREA/conf-solucao.log"; fi
-  if [[ "${P0_VALIDAR_SUITE:-0}" == 1 ]]; then
+  if [[ "$COM_SUITE" == 1 ]]; then
     falhas_da_base "$id"
     cp -a "$AREA/solucao" "$AREA/regr"; rm -rf "$AREA/regr/tests"
     cp -a "$AREA/base/tests" "$AREA/regr/tests"
     p0_suite "$AREA/regr" "$AREA/amb-regr" "$AREA/regr.log" > "$AREA/falhas.regr"
+    # (suíte inteira: aqui o que se quer é o que a solução real mudou)
     printf 'falhas na base: %s\n' "$(tr '\n' ' ' < "$AREA/falhas.base")"
     printf 'regressão esperada: %s\n' "$(p0_menos "$AREA/falhas.regr" "$AREA/falhas.base" | tr '\n' ' ')"
   fi
   (( rb != 0 && rs == 0 ))
 }
 
-case "${1:-}" in
-  --validar) validar "${2:?issue}" ;;
-  --conferir-json) conferir_json "${2:?arquivo}" ;;
-  ''|-h|--help) sed -n '2,16p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' ;;
-  *) correr "$1" "${2:?perfil}" ;;
-esac
+ajuda() { sed -n '2,16p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+
+absoluto() { if [[ "$1" == /* ]]; then printf '%s' "$1"; else printf '%s' "$PWD/$1"; fi; }
+
+validar_varias() { # <issue...|todas> — uma de cada vez, cada uma na sua área
+  local -a ids=("$@")
+  local id rc=0
+  (( ${#ids[@]} )) || erro "--validar pede ao menos uma issue (ou 'todas')"
+  if [[ "${ids[0]}" == todas ]]; then mapfile -t ids < <(jq -r '.issues[].id' "$ISSUES"); fi
+  (( ${#ids[@]} )) || erro "nenhuma issue em $ISSUES"
+  for id in "${ids[@]}"; do
+    (validar "$id") || { printf '%s: REPROVADA no banco\n' "$id"; rc=1; }
+  done
+  return "$rc"
+}
+
+principal() {
+  local modo=correr
+  local -a pos=()
+  while (( $# )); do
+    case "$1" in
+      --repo-fonte|--plugin-fonte|--issues|--corridas|--tmp|--conferidores|--claude|--plugin-ref|--modelo|--turnos|--segundos|--paralelo)
+        [[ -n "${2:-}" ]] || erro "$1 pede um valor"
+        case "$1" in
+          --repo-fonte) FONTE=$(absoluto "$2") ;;
+          --plugin-fonte) PLUGIN_FONTE=$(absoluto "$2") ;;
+          --issues) ISSUES=$(absoluto "$2") ;;
+          --corridas) CORRIDAS=$(absoluto "$2") ;;
+          --tmp) RAIZ_TMP=$(absoluto "$2") ;;
+          --conferidores) CONFERIDORES=$(absoluto "$2") ;;
+          --claude) if [[ "$2" == */* ]]; then CLAUDE_BIN=$(absoluto "$2"); else CLAUDE_BIN="$2"; fi ;;
+          --plugin-ref) PLUGIN_REF="$2" ;;
+          --paralelo) [[ "$2" =~ ^[1-9][0-9]*$ ]] || erro "--paralelo pede inteiro"; P0_PARALELO="$2" ;;
+          --modelo) MODELO="$2" ;;
+          --turnos) [[ "$2" =~ ^[1-9][0-9]*$ ]] || erro "--turnos pede inteiro"; TURNOS="$2" ;;
+          --segundos) [[ "$2" =~ ^[1-9][0-9]*$ ]] || erro "--segundos pede inteiro"; SEGUNDOS="$2" ;;
+        esac
+        shift 2 ;;
+      --manter) MANTER=1; shift ;;
+      --com-suite) COM_SUITE=1; shift ;;
+      --validar) modo=validar; shift ;;
+      --conferir-json) modo=conferir; shift ;;
+      -h|--help) modo=ajuda; shift ;;
+      --*) erro "flag desconhecida '$1'" ;;
+      *) pos+=("$1"); shift ;;
+    esac
+  done
+  case "$modo" in
+    ajuda) ajuda ;;
+    validar) validar_varias "${pos[@]}" ;;
+    conferir) (( ${#pos[@]} == 1 )) || erro "--conferir-json pede um arquivo"; conferir_json "${pos[0]}" ;;
+    correr)
+      if (( ${#pos[@]} == 0 )); then ajuda; return 0; fi
+      (( ${#pos[@]} == 2 )) || erro "uso: p0.sh [flags] <issue> <perfil>"
+      correr "${pos[0]}" "${pos[1]}" ;;
+  esac
+}
+
+principal "$@"

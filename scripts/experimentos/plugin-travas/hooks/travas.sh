@@ -46,7 +46,9 @@ normaliza() { # caminho → absoluto sem `.`, `..` e `//`
 
 dentro() { # <abs> → rc 0 se escrever ali é permitido
   case "$1" in
-    "$raiz"/*|"$scratch"/*|/tmp/claude-*|/dev/null|/dev/stderr|/dev/stdout) return 0 ;;
+    "$raiz"/*|"$scratch"/*|/dev/null|/dev/stderr|/dev/stdout) return 0 ;;
+    "${raiz%/*}"/*) return 1 ;; # a área do run (base, transcrito), mesmo sob /tmp/claude-
+    /tmp/claude-*) return 0 ;;
     *) return 1 ;;
   esac
 }

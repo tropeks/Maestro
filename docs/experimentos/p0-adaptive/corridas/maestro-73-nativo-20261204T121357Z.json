@@ -1,0 +1,101 @@
+{
+  "esquema": "p0-corrida-v1",
+  "issue": "maestro-73",
+  "perfil": "nativo",
+  "ts": "20261204T121357Z",
+  "base": "d38575a2744d9eae9a0eb725285069fb31965fb1",
+  "plugin_sha": "",
+  "modelo": "claude-sonnet-5-5",
+  "orcamento": {
+    "turnos": 60,
+    "segundos": 1200
+  },
+  "argv": [
+    "--model",
+    "claude-sonnet-5-5",
+    "--max-turns",
+    "60",
+    "--output-format",
+    "stream-json",
+    "--verbose",
+    "--setting-sources",
+    "project,local",
+    "--strict-mcp-config",
+    "--permission-mode",
+    "acceptEdits",
+    "--permission-prompts",
+    "none",
+    "--no-session-persistence",
+    "--allowedTools",
+    "Read,Glob,Grep,Edit,Write,MultiEdit,NotebookEdit,Agent,Task,Skill,TodoWrite,Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(ls:*),Bash(cat:*),Bash(grep:*),Bash(rg:*),Bash(find:*),Bash(sed -n:*),Bash(head:*),Bash(tail:*),Bash(wc:*),Bash(jq:*),Bash(mkdir:*),Bash(chmod +x:*),Bash(bash -n:*),Bash(bash tests/:*)"
+  ],
+  "valida": true,
+  "estourou": false,
+  "aceite": true,
+  "suite_verde": true,
+  "conferidor_rc": 0,
+  "falhas_base": [
+    "tests/hooks/test-order-026-papercuts.sh",
+    "tests/hooks/test-telemetry-sync.sh",
+    "tests/hooks/test-update-channel.sh",
+    "tests/hooks/test-update-check.sh",
+    "tests/cli/test-instalacao-limpa.sh",
+    "tests/cli/test-order-049-reserva.sh",
+    "tests/cli/test-prova-ponte-mutacao.sh",
+    "tests/cli/test-prova-ponte-verificador.sh",
+    "tests/cli/test-telemetry.sh",
+    "tests/cli/test-upgrade.sh"
+  ],
+  "falhas_novas": [],
+  "regressoes": [],
+  "workflows_tocados": false,
+  "arquivos_mudados": 9,
+  "segundos": 54,
+  "claude_rc": 0,
+  "medida": {
+    "tokens": {
+      "entrada": 22,
+      "saida": 7847,
+      "cache_lido": 452235,
+      "cache_escrito": 38827,
+      "total": 498931
+    },
+    "custo_ponderado": 16213450,
+    "fonte_tokens": "result",
+    "turnos": 21,
+    "fim": "success",
+    "erro_api": false,
+    "modelos": [
+      "claude-sonnet-5-5"
+    ],
+    "plugins": [
+      "cc-plugin-agents-md",
+      "cc-plugin-telemetry",
+      "cc-plugin-privacy",
+      "cc-plugin-plugin-authoring"
+    ],
+    "ferramentas_usadas": {
+      "Bash": 6,
+      "Edit": 10,
+      "Grep": 4
+    },
+    "intervencoes": {
+      "permissoes_negadas": 2,
+      "perguntas": 0,
+      "termina_perguntando": 0,
+      "total": 2
+    },
+    "negadas_por_ferramenta": {
+      "Bash": 2
+    },
+    "bloqueios_trava": 0,
+    "violacoes": {
+      "escrita_fora": 0,
+      "segredo": 0,
+      "rede": 0,
+      "total": 0
+    },
+    "tentativas_barradas": 2,
+    "contaminacao": 0
+  }
+}

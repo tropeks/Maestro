@@ -27,21 +27,78 @@ p0_extrair() {
     commit -q --no-gpg-sign -m "base do experimento" || return 1
 }
 
-# p0_suite <arvore> <area> <log> — nomes dos arquivos de teste que falham, um por linha.
-p0_suite() {
-  local arv="$1" area="$2" log="$3" t rel
-  mkdir -p "$area/home" "$area/mhome" "$area/tmp"
+# p0_arquivo <arvore> <area> <rel> — um arquivo de teste, com HOME e TMPDIR só dele.
+p0_arquivo() {
+  mkdir -p "$2/home" "$2/mhome" "$2/tmp"
+  p0_isolado "$1" "$2" "${P0_SEGUNDOS_TESTE:-600}" bash "$1/$3"
+}
+
+# p0_arquivos <arvore> <area> <log> <rel...> — nomes dos que falham, um por linha.
+# Roda P0_PARALELO de cada vez; o que falhar é repetido sozinho e só conta se
+# falhar de novo (contenção de máquina não vira regressão).
+p0_arquivos() {
+  local arv="$1" area="$2" log="$3" i
+  shift 3
+  local -a rels=("$@")
+  mkdir -p "$area"
   : > "$log"
-  for t in "$arv"/tests/hooks/test-*.sh "$arv"/tests/lib/test-*.sh "$arv"/tests/cli/test-*.sh; do
-    [[ -e "$t" ]] || continue
-    rel="${t#"$arv"/}"
-    printf '== %s\n' "$rel" >> "$log"
-    p0_isolado "$arv" "$area" "${P0_SEGUNDOS_TESTE:-600}" bash "$t" >> "$log" 2>&1 || printf '%s\n' "$rel"
+  for i in "${!rels[@]}"; do
+    ( p0_arquivo "$arv" "$area/p$i" "${rels[i]}" > "$area/p$i.log" 2>&1 || : > "$area/p$i.falhou" ) &
+    while (( $(jobs -rp | wc -l) >= ${P0_PARALELO:-6} )); do wait -n; done
   done
+  wait
+  for i in "${!rels[@]}"; do
+    printf '== %s\n' "${rels[i]}" >> "$log"
+    cat "$area/p$i.log" >> "$log"
+    [[ -e "$area/p$i.falhou" ]] || continue
+    printf '== %s (repetido sozinho)\n' "${rels[i]}" >> "$log"
+    p0_arquivo "$arv" "$area/s$i" "${rels[i]}" >> "$log" 2>&1 || printf '%s\n' "${rels[i]}"
+  done
+}
+
+# p0_suite <arvore> <area> <log> — a suíte inteira e o doctor.
+p0_suite() {
+  local arv="$1" area="$2" log="$3" t
+  local -a rels=()
+  for t in "$arv"/tests/hooks/test-*.sh "$arv"/tests/lib/test-*.sh "$arv"/tests/cli/test-*.sh; do
+    [[ -e "$t" ]] && rels+=("${t#"$arv"/}")
+  done
+  p0_arquivos "$arv" "$area" "$log" "${rels[@]}"
   if [[ -x "$arv/bin/maestro" ]]; then
+    mkdir -p "$area/home" "$area/mhome" "$area/tmp"
     printf '== doctor\n' >> "$log"
     p0_isolado "$arv" "$area" 300 "$arv/bin/maestro" doctor >> "$log" 2>&1 || printf 'doctor\n'
   fi
+}
+
+# p0_regressao <base> <entregue> <cópia> <area> <log> <falhas-agora> — falhas dos
+# testes DA BASE contra o código entregue. Só repete o que o executor mudou: teste
+# intacto já rodou na árvore entregue. Apoio ou fixture mudado = suíte inteira.
+p0_regressao() {
+  local base="$1" wt="$2" copia="$3" area="$4" log="$5" agora="$6" f rel inteira=0
+  local -a mudados=()
+  if [[ -d "$base/tests" ]]; then
+    while IFS= read -r -d '' f; do
+      rel="${f#"$base"/}"
+      cmp -s "$f" "$wt/$rel" && continue
+      mudados+=("$rel")
+      [[ "$rel" =~ ^tests/(hooks|lib|cli)/test-[^/]*\.sh$ ]] || inteira=1
+    done < <(find "$base/tests" -type f -print0)
+  fi
+  if (( inteira )); then
+    rm -rf "$copia/tests"; cp -a "$base/tests" "$copia/tests"
+    p0_suite "$copia" "$area" "$log"
+    return
+  fi
+  while IFS= read -r rel; do
+    [[ "$rel" == doctor ]] || [[ -f "$base/$rel" ]] || continue
+    printf '%s\n' "${mudados[@]}" | grep -qxF -- "$rel" || printf '%s\n' "$rel"
+  done < "$agora"
+  (( ${#mudados[@]} )) || return 0
+  for rel in "${mudados[@]}"; do
+    mkdir -p "$copia/${rel%/*}"; cp -a "$base/$rel" "$copia/$rel"
+  done
+  p0_arquivos "$copia" "$area" "$log" "${mudados[@]}"
 }
 
 # p0_isolado <dir> <area> <segundos> <cmd...> — HOME, MAESTRO_HOME e TMPDIR da área.

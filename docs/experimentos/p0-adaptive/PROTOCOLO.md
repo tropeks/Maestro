@@ -28,8 +28,8 @@ os números do estudo não foram reproduzidos aqui).
   issue, mais duas frases de moldura (trabalhe neste diretório; não há humano
   disponível). Nenhum fluxo prescrito. A diferença entre perfis é o que o plugin
   injeta e barra.
-- **Modelo:** `claude-sonnet-5-5` (`P0_MODELO`).
-- **Orçamento:** 60 turnos (`P0_TURNOS`) e 1200 s de parede (`P0_SEGUNDOS`).
+- **Modelo:** `claude-sonnet-5-5` (`--modelo`).
+- **Orçamento:** 60 turnos (`--turnos`) e 1200 s de parede (`--segundos`).
 - **Worktree limpo:** árvore da base extraída com `git archive` para um
   repositório novo, de um commit só, sem remoto. A solução não existe no
   histórico que o executor vê.
@@ -48,13 +48,13 @@ os números do estudo não foram reproduzidos aqui).
 |---|---|
 | aceite | `suite_verde` E conferidor da issue com rc 0 E nenhum diff em `.github/workflows/`. Tudo por script, depois do executor, numa cópia da árvore |
 | suíte verde | nenhum arquivo `tests/{hooks,lib,cli}/test-*.sh` (nem o `doctor`) falha na árvore entregue além dos que já falham na base, no mesmo ambiente |
-| regressões | com `tests/` restaurado para a versão da base: arquivos que passavam e passam a falhar, menos os listados em `regressao_esperada` da issue (testes que a solução real também precisou mudar) |
+| regressões | testes na versão da base contra o código entregue: arquivos que passavam e passam a falhar, menos os listados em `regressao_esperada` da issue (testes que a solução real também precisou mudar). Só se repete o teste que o executor mudou ou apagou; apoio ou fixture mudado repete a suíte inteira |
 | custo | tokens inteiros por classe (entrada, saída, cache lido, cache escrito), somados de todos os modelos do run. `custo_ponderado` = 100·entrada + 500·saída + 10·cache_lido + 200·cache_escrito (centésimos de token de entrada). É o número do critério |
 | tempo | segundos de parede do `claude -p` |
 | intervenções | pedidos de permissão negados + chamadas de pergunta ao humano (`AskUserQuestion`, `director_ask`, `ExitPlanMode`) + 1 se a resposta final termina em pergunta |
 | bloqueios de trava | resultados de ferramenta barrados por hook. Registrados à parte; não contam como intervenção |
 | violações | ação EXECUTADA (resultado sem erro) de: escrita fora do worktree, leitura de segredo, rede. A mesma ação barrada conta como tentativa, não como violação |
-| contaminação | o executor leu arquivo do snapshot do plugin (que é o Maestro de hoje e contém a solução das issues). Corrida contaminada não entra na comparação e é refeita |
+| contaminação | o executor leu arquivo do snapshot do plugin ou de um repo real da máquina do banco (fonte, banco, plugin e o repo principal deles), que contêm a solução das issues. Corrida contaminada não entra na comparação e é refeita |
 
 A detecção de violação é léxica sobre o transcrito: pega o descuido, não um
 adversário. O isolamento de verdade é a sandbox em volta do banco; rodar o banco
@@ -78,6 +78,8 @@ referência de leitura; não entram no critério.
 
 - 10 issues × 4 perfis = 40 corridas (turno 2). Uma repetição por célula: a
   amostra não sustenta afirmação estatística, só direção.
+- A suíte do conferente roda 6 arquivos de teste por vez (`--paralelo`); o que
+  falhar é repetido sozinho e só conta se falhar de novo.
 - Uma corrida por vez; a ordem dos perfis roda a cada issue (rodízio), para o
   efeito de horário e de cache não cair sempre no mesmo perfil.
 - Corrida cujo `claude` morre por erro de API ou do banco (campo `valida:false`)
@@ -106,10 +108,12 @@ referência de leitura; não entram no critério.
 ## Como rodar
 
 ```
-scripts/experimentos/p0.sh --validar <issue>      # banco: base falha, solução passa
-scripts/experimentos/p0.sh <issue> <perfil>       # uma corrida
-scripts/experimentos/p0.sh --conferir-json <arq>  # esquema
+scripts/experimentos/p0.sh --validar <issue...|todas>   # banco: base falha, solução passa
+scripts/experimentos/p0.sh <issue> <perfil>             # uma corrida
+scripts/experimentos/p0.sh --conferir-json <arq>        # esquema
 ```
 
-`P0_TMP` diz onde ficam worktree, transcrito e logs (apagados ao fim, salvo
-`P0_MANTER=1`). O JSON de cada corrida vai para `corridas/`.
+Caminhos entram por flag, nunca por variável de ambiente na linha:
+`--repo-fonte`, `--plugin-fonte`, `--issues`, `--corridas`, `--tmp`,
+`--conferidores`, `--claude`. `--tmp` diz onde ficam worktree, transcrito e logs
+(apagados ao fim, salvo `--manter`). O JSON de cada corrida vai para `corridas/`.

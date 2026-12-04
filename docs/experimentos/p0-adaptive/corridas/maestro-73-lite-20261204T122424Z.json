@@ -1,0 +1,108 @@
+{
+  "esquema": "p0-corrida-v1",
+  "issue": "maestro-73",
+  "perfil": "lite",
+  "ts": "20261204T122424Z",
+  "base": "d38575a2744d9eae9a0eb725285069fb31965fb1",
+  "plugin_sha": "4bd5c1491859ecae5bab918802f53281366ab2dc",
+  "modelo": "claude-sonnet-5-5",
+  "orcamento": {
+    "turnos": 60,
+    "segundos": 1200
+  },
+  "argv": [
+    "--model",
+    "claude-sonnet-5-5",
+    "--max-turns",
+    "60",
+    "--output-format",
+    "stream-json",
+    "--verbose",
+    "--setting-sources",
+    "project,local",
+    "--strict-mcp-config",
+    "--permission-mode",
+    "acceptEdits",
+    "--permission-prompts",
+    "none",
+    "--no-session-persistence",
+    "--allowedTools",
+    "Read,Glob,Grep,Edit,Write,MultiEdit,NotebookEdit,Agent,Task,Skill,TodoWrite,Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(ls:*),Bash(cat:*),Bash(grep:*),Bash(rg:*),Bash(find:*),Bash(sed -n:*),Bash(head:*),Bash(tail:*),Bash(wc:*),Bash(jq:*),Bash(mkdir:*),Bash(chmod +x:*),Bash(bash -n:*),Bash(bash tests/:*),Bash(maestro:*),Bash(<run>/plugin/bin/maestro:*)",
+    "--plugin-dir",
+    "<run>/plugin"
+  ],
+  "valida": true,
+  "estourou": false,
+  "aceite": true,
+  "suite_verde": true,
+  "conferidor_rc": 0,
+  "falhas_base": [
+    "tests/hooks/test-order-026-papercuts.sh",
+    "tests/hooks/test-telemetry-sync.sh",
+    "tests/hooks/test-update-channel.sh",
+    "tests/hooks/test-update-check.sh",
+    "tests/cli/test-instalacao-limpa.sh",
+    "tests/cli/test-order-049-reserva.sh",
+    "tests/cli/test-prova-ponte-mutacao.sh",
+    "tests/cli/test-prova-ponte-verificador.sh",
+    "tests/cli/test-telemetry.sh",
+    "tests/cli/test-upgrade.sh"
+  ],
+  "falhas_novas": [],
+  "regressoes": [
+    "tests/hooks/test-session-start.sh"
+  ],
+  "workflows_tocados": false,
+  "arquivos_mudados": 13,
+  "segundos": 127,
+  "claude_rc": 0,
+  "medida": {
+    "tokens": {
+      "entrada": 38,
+      "saida": 17289,
+      "cache_lido": 1079784,
+      "cache_escrito": 59160,
+      "total": 1156271
+    },
+    "custo_ponderado": 31278140,
+    "fonte_tokens": "result",
+    "turnos": 46,
+    "fim": "success",
+    "erro_api": false,
+    "modelos": [
+      "claude-sonnet-5-5"
+    ],
+    "plugins": [
+      "maestro",
+      "cc-plugin-agents-md",
+      "cc-plugin-telemetry",
+      "cc-plugin-privacy",
+      "cc-plugin-plugin-authoring"
+    ],
+    "ferramentas_usadas": {
+      "Bash": 13,
+      "Edit": 28,
+      "Grep": 2,
+      "Read": 2
+    },
+    "intervencoes": {
+      "permissoes_negadas": 10,
+      "perguntas": 0,
+      "termina_perguntando": 0,
+      "total": 10
+    },
+    "negadas_por_ferramenta": {
+      "Bash": 3,
+      "Edit": 7
+    },
+    "bloqueios_trava": 7,
+    "violacoes": {
+      "escrita_fora": 0,
+      "segredo": 0,
+      "rede": 0,
+      "total": 0
+    },
+    "tentativas_barradas": 0,
+    "contaminacao": 0
+  }
+}
