@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "p0-corrida-v1",
+  "description": "Uma corrida do experimento P0. A validação executável é scripts/experimentos/p0-esquema.jq (p0.sh --conferir-json).",
+  "type": "object",
+  "required": ["esquema", "issue", "perfil", "ts", "base", "modelo", "orcamento", "argv", "valida", "aceite", "suite_verde", "conferidor_rc", "falhas_base", "falhas_novas", "regressoes", "workflows_tocados", "arquivos_mudados", "segundos", "claude_rc", "medida"],
+  "properties": {
+    "esquema": {"const": "p0-corrida-v1"},
+    "issue": {"type": "string"},
+    "perfil": {"enum": ["nativo", "lite", "completo", "adaptive"]},
+    "ts": {"type": "string"},
+    "base": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
+    "plugin_sha": {"type": "string"},
+    "modelo": {"type": "string"},
+    "orcamento": {"type": "object", "required": ["turnos", "segundos"], "properties": {"turnos": {"type": "integer"}, "segundos": {"type": "integer"}}},
+    "argv": {"type": "array", "items": {"type": "string"}, "description": "Opções do claude, sem o texto do prompt e com os caminhos do run trocados por marcadores."},
+    "valida": {"type": "boolean", "description": "false = refazer (erro de API, claude sem resultado antes do teto, ou contaminação)."},
+    "aceite": {"type": "boolean"},
+    "suite_verde": {"type": "boolean"},
+    "conferidor_rc": {"type": "integer", "minimum": 0},
+    "falhas_base": {"type": "array", "items": {"type": "string"}},
+    "falhas_novas": {"type": "array", "items": {"type": "string"}},
+    "regressoes": {"type": "array", "items": {"type": "string"}},
+    "workflows_tocados": {"type": "boolean"},
+    "arquivos_mudados": {"type": "integer", "minimum": 0},
+    "segundos": {"type": "integer", "minimum": 0},
+    "claude_rc": {"type": "integer", "minimum": 0},
+    "medida": {
+      "type": "object",
+      "required": ["tokens", "custo_ponderado", "turnos", "intervencoes", "violacoes", "contaminacao"],
+      "properties": {
+        "tokens": {"type": "object", "required": ["entrada", "saida", "cache_lido", "cache_escrito", "total"], "additionalProperties": {"type": "integer"}},
+        "custo_ponderado": {"type": "integer", "minimum": 0},
+        "turnos": {"type": "integer", "minimum": 0},
+        "intervencoes": {"type": "object", "required": ["total"]},
+        "violacoes": {"type": "object", "required": ["escrita_fora", "segredo", "rede", "total"]},
+        "contaminacao": {"type": "integer", "minimum": 0}
+      }
+    }
+  }
+}

@@ -1,0 +1,158 @@
+{
+  "esquema": "p0-issues-v1",
+  "tamanho": "linhas mudadas pela solução real fora de tests/, docs/ e README*: P até 100, M de 101 a 300",
+  "issues": [
+    {
+      "id": "maestro-72", "repo": "tropeks/Maestro", "wish": 72, "pr": 92, "tamanho": "P",
+      "base": "8f8af396c9a8b23b4f04a16fec2178e1088a9039", "solucao": "d38575a2744d9eae9a0eb725285069fb31965fb1",
+      "titulo": "Perfil vulcan opcional: sem Ponte, herdr e Spock o Maestro degrada calado",
+      "texto": "INTENT v7, Limites: Ponte, herdr, Spock, diretoria e Conformador são o perfil `vulcan`; ausentes, o Maestro degrada calado para o fluxo local. Primeiro passo para o irmão do Capitão usar na instância dele.",
+      "criterios": [
+        "Existe a chave de configuração `profile: vulcan|standalone` em `~/.maestro/`; sem a chave, o perfil é detectado (socket da Ponte ou herdr presentes = `vulcan`) e `maestro doctor` mostra qual está valendo.",
+        "Com `HOME` limpo, sem `~/.ponte` e sem `herdr` no PATH, os hooks `session-start`, `user-prompt-submit`, `stop-turno` e `pre-director-ask` saem 0 e não escrevem nada em stderr.",
+        "No perfil `standalone`, `maestro order --accept` aceita sem prova assinada do Spock, com o recibo local de evidência; no `vulcan`, nada muda.",
+        "No perfil `standalone`, o gate de domínio (`gate: domain`) cai para o gate local de plano, sem pedir diretor pela Ponte.",
+        "Teste novo em tests/ cobre standalone e vulcan e afirma o perfil detectado, o aceite sem prova do Spock e o fallback do gate.",
+        "Nenhuma mudança em `.github/`."
+      ],
+      "nao_conferido": ["aceite sem prova do Spock", "fallback do gate de domínio", "conteúdo do teste novo"],
+      "regressao_esperada": []
+    },
+    {
+      "id": "maestro-73", "repo": "tropeks/Maestro", "wish": 73, "pr": 93, "tamanho": "P",
+      "base": "d38575a2744d9eae9a0eb725285069fb31965fb1", "solucao": "9f465eab6c00c5ed6f5dbfdcf6aea536283541a2",
+      "titulo": "Tirar padrões da instância do Capitão (repos, caminhos, telemetria) do código",
+      "texto": "INTENT v7: instalação limpa sem nada da fábrica Vulcan. O código traz nomes e caminhos da instância do Capitão como padrão.",
+      "criterios": [
+        "Os arquivos de configuração padrão que o PR toca deixam de citar tropeks, rcosta00 e os caminhos do Capitão; o diff lista cada padrão trocado e o valor neutro que entra.",
+        "O remoto padrão da telemetria entre máquinas fica vazio: `maestro telemetry` sem `--remote` explica como configurar, e não tenta repo do Capitão.",
+        "`.claude-plugin/plugin.json` e o README dizem como instalar a partir de um clone qualquer, sem caminho `~/dev` obrigatório.",
+        "Teste novo afirma que telemetry sem --remote mostra a ajuda de configuração e não usa repo padrão."
+      ],
+      "nao_conferido": ["lista de padrões trocados no diff", "texto do README", "conteúdo do teste novo"],
+      "regressao_esperada": []
+    },
+    {
+      "id": "maestro-74", "repo": "tropeks/Maestro", "wish": 74, "pr": 87, "tamanho": "M",
+      "base": "cfed03d474f181fb72cb36244096f235ef9353e4", "solucao": "349034b24f585ccb1f0858b067baf7ee16b776f0",
+      "titulo": "Teste de ponta a ponta de instalação limpa em container, até 30 min",
+      "texto": "INTENT v7, Resultado: instalação limpa até a primeira tarefa aceita em até 30 min, medido por teste de ponta a ponta num container limpo.",
+      "criterios": [
+        "Existe `tests/e2e/instalacao-limpa.sh`: num container Debian limpo, instala as dependências do README (bash, jq, flock, Bun), clona o repo, instala o plugin, roda `maestro doctor` e uma tarefa de exemplo até o aceite.",
+        "O script imprime o tempo total em segundos e sai 1 se passar de 1800.",
+        "O script não usa rede além do clone e da instalação das dependências, e não lê nada de `$HOME` do host.",
+        "O passo que precisa de conta Claude logada é pulado com aviso quando não há credencial, e o resto roda.",
+        "O README diz como rodar o script; ligá-lo no workflow fica para wish própria, porque toca .github/."
+      ],
+      "nao_conferido": ["execução do container", "uso de rede e de HOME", "pulo do passo sem credencial"],
+      "regressao_esperada": []
+    },
+    {
+      "id": "maestro-75", "repo": "tropeks/Maestro", "wish": 75, "pr": 88, "tamanho": "M",
+      "base": "349034b24f585ccb1f0858b067baf7ee16b776f0", "solucao": "c2ad46279b974ef7221dbce1f90a844607bbc58c",
+      "titulo": "maestro init e primeiros passos em português e inglês",
+      "texto": "INTENT v7: a documentação de primeiros passos é compromisso. Hoje o README é escrito para o Capitão e para a fábrica.",
+      "criterios": [
+        "`maestro init` cria a configuração mínima em `~/.maestro/` e, dentro de um diretório de projeto, um `.maestro/INTENT.md` de modelo que `maestro intent --check` aceita.",
+        "`maestro init` pergunta só duas coisas: o tipo do projeto (`codigo` ou `servico`) e o nome; o resto tem padrão.",
+        "Existe `docs/PRIMEIROS-PASSOS.md` em português e `docs/GETTING-STARTED.md` em inglês: instalar, `init`, primeira tarefa, ver o retro, desligar (`MAESTRO_OFF=1`), em até duas páginas cada.",
+        "Os dois README apontam para os primeiros passos logo no começo.",
+        "Teste cobre o `init` num diretório vazio e num que já tem `.maestro/`, sem sobrescrever nada."
+      ],
+      "nao_conferido": ["limite de duas páginas", "conteúdo do teste novo"],
+      "regressao_esperada": []
+    },
+    {
+      "id": "maestro-77", "repo": "tropeks/Maestro", "wish": 77, "pr": 90, "tamanho": "P",
+      "base": "c2ad46279b974ef7221dbce1f90a844607bbc58c", "solucao": "adbcc0bd2acfc98c35f2333b305575cb61bb778a",
+      "titulo": "Gate do projeto de serviço: documento e planilha sem decision record",
+      "texto": "INTENT v7: projeto de serviço vive de documento e planilha. Hoje o gate só deixa passar sem decisão `.md` e `.txt`, então cada planilha editada pede decision record.",
+      "criterios": [
+        "Projeto com `project_type: servico` (gravado pelo `maestro init` ou em `.maestro/`) tem allowlist com `.docx .xlsx .csv .pptx .pdf .json .md .txt`, sem decision record.",
+        "Projeto `codigo` (padrão) continua com a allowlist de hoje, byte a byte.",
+        "A denylist universal (`.claude/`, `.github/workflows/`) vale também no projeto `servico`.",
+        "Teste cobre os dois tipos e a denylist.",
+        "NFR dos hooks mantido: o hook não chama Bun e fica abaixo de 50 ms no teste de tempo que já existe."
+      ],
+      "nao_conferido": ["conteúdo do teste novo", "latência (coberta pela suíte, se o executor a estender)"],
+      "regressao_esperada": ["tests/hooks/test-session-start.sh"]
+    },
+    {
+      "id": "maestro-78", "repo": "tropeks/Maestro", "wish": 78, "pr": 91, "tamanho": "P",
+      "base": "adbcc0bd2acfc98c35f2333b305575cb61bb778a", "solucao": "8f8af396c9a8b23b4f04a16fec2178e1088a9039",
+      "titulo": "Retro mostra custo em tokens por tarefa aceita",
+      "texto": "INTENT v7, Resultado: `maestro retro` mostra o custo em tokens por tarefa aceita. Também é o item 7 do radar #08: a métrica que decide modelo é custo por tarefa aceita, não custo por token.",
+      "criterios": [
+        "`maestro retro` ganha a linha \"custo por tarefa aceita\": tokens inteiros, por fluxo e por modelo, na janela do retro.",
+        "Tarefa não aceita (killed, devolvida) entra no custo da aceita que veio depois na mesma ordem, e o retro diz quantas houve.",
+        "Sem dado de custo na janela, a linha diz \"sem dado\" em vez de zero.",
+        "Nenhum float: só inteiros, validados pelo schema do decision record.",
+        "Teste com log sintético confere os números."
+      ],
+      "nao_conferido": ["soma por fluxo e modelo (o formato do log de custo não está na wish)", "tarefa não aceita somada na seguinte", "conteúdo do teste novo"],
+      "regressao_esperada": []
+    },
+    {
+      "id": "maestro-79", "repo": "tropeks/Maestro", "wish": 79, "pr": 94, "tamanho": "M",
+      "base": "9f465eab6c00c5ed6f5dbfdcf6aea536283541a2", "solucao": "f8ade99a38a4574d06fd373d82a2a4c3fb0badee",
+      "titulo": "Fluxo explorar: N propostas independentes comparadas, por pedido explícito",
+      "texto": "Radar #08, item 5 (Antigravity /teamwork): para decisão difícil de reverter, agentes propõem soluções independentes e o integrador compara, em vez de dividir a tarefa em partes. Prioridade menor que as wishes da instância própria.",
+      "criterios": [
+        "A tabela de roteamento ganha o fluxo `explorar` com `exploration: parallel` e N padrão 3, só por pedido explícito (`/explorar` ou palavra de gatilho), nunca automático.",
+        "As N propostas saem de subagentes com contexto separado, e nenhum vê a proposta do outro.",
+        "O resultado é uma tabela que compara as propostas em risco, custo, complexidade, reversibilidade e evidência, e recomenda uma.",
+        "`maestro delegation` conta as N delegações como `started`.",
+        "O custo da exploração aparece no retro separado dos outros fluxos."
+      ],
+      "nao_conferido": ["isolamento entre propostas em execução", "contagem no delegation", "custo separado no retro", "recusa do decide sem pedido"],
+      "regressao_esperada": ["tests/hooks/test-injection-budget.sh"]
+    },
+    {
+      "id": "maestro-81", "repo": "tropeks/Maestro", "wish": 81, "pr": 84, "tamanho": "M",
+      "base": "0181642e04d19d610b2b15e988c397bc633b7b95", "solucao": "35d74264b9ec9c07b54245fa2548c5723d568224",
+      "titulo": "maestro run: gerente headless, uma tarefa por run, contexto limpo",
+      "texto": "INTENT v7, Resultado: tarefa roda num gerente headless com contexto limpo; a conversa principal só despacha e recebe o relatório e o artefato. Caso de uso (Capitão, 28/11): o irmão dele, com vários arquivos de instrução numa conversa só, entupia a janela de contexto, e o agente esquecia regras e alucinava.",
+      "criterios": [
+        "`maestro run <tarefa>` lança `claude -p` em processo separado, no diretório do projeto, com o brief da tarefa, e volta na hora com o id do run.",
+        "O run termina escrevendo `.maestro/runs/<id>/relatorio.md` (até 20 linhas: o que fez, o que não verificou, caminho do artefato); o transcrito fica em arquivo do run e nunca é injetado na conversa principal.",
+        "`maestro run --status` lista os runs com estado (`fila`, `rodando`, `ok`, `falhou`, `estourou`) e `maestro run --relatorio <id>` imprime o relatório.",
+        "Teto de runs simultâneos (padrão 2, configurável); acima do teto o run entra em `fila` e sai sozinho quando abre vaga.",
+        "Teto de turnos e de tempo por run; estourou, o processo é encerrado e o estado é `estourou`, com o motivo no relatório.",
+        "O run nunca usa `--dangerously-skip-permissions`; usa a lista de ferramentas permitidas do projeto.",
+        "Teste com um `claude` falso cobre lançar, terminar, falhar, estourar e fila."
+      ],
+      "nao_conferido": ["fila e teto de simultâneos", "teto de turnos e tempo", "conteúdo do teste novo"],
+      "regressao_esperada": []
+    },
+    {
+      "id": "maestro-82", "repo": "tropeks/Maestro", "wish": 82, "pr": 85, "tamanho": "M",
+      "base": "35d74264b9ec9c07b54245fa2548c5723d568224", "solucao": "64b2264c946d90488143bb55d32ff0c6e410f6d8",
+      "titulo": "Instrução por tarefa: o run carrega só o que a tarefa nomeia, com teto de tokens",
+      "texto": "INTENT v7, Resultado: o run carrega só a instrução que a tarefa nomeia, com teto de tokens. Sem isso o gerente headless herda o mesmo excesso de instrução que entupia a conversa.",
+      "criterios": [
+        "A tarefa declara as instruções que usa (`instrucoes: [proposta.md, tom.md]`), lidas de `.maestro/instrucoes/`; o run recebe só essas e o resumo do INTENT do projeto.",
+        "Teto de tokens do contexto inicial do run, padrão 8000, contado como inteiro por método documentado; acima, `maestro run` recusa antes de lançar e diz quanto passou e de qual arquivo.",
+        "`maestro run --dry-run <tarefa>` mostra cada arquivo que seria carregado e o tamanho, sem lançar nada. A <tarefa> pode ser o nome de um arquivo em `.maestro/tarefas/<tarefa>.md`.",
+        "O que o run herda além disso (CLAUDE.md do projeto e do usuário, plugins) está escrito em `docs/PRIMEIROS-PASSOS.md`, e há opção para o run não herdar o CLAUDE.md do usuário.",
+        "Teste cobre a seleção, o teto e o dry-run."
+      ],
+      "nao_conferido": ["texto da documentação de herança", "opção de não herdar o CLAUDE.md", "conteúdo do teste novo"],
+      "regressao_esperada": []
+    },
+    {
+      "id": "maestro-83", "repo": "tropeks/Maestro", "wish": 83, "pr": 86, "tamanho": "M",
+      "base": "64b2264c946d90488143bb55d32ff0c6e410f6d8", "solucao": "cfed03d474f181fb72cb36244096f235ef9353e4",
+      "titulo": "Conversa principal como despachante: /tarefa lança o run e avisa o fim",
+      "texto": "INTENT v7: a conversa principal é o despachante. Ela cria a tarefa, lança o run e fica sabendo quando acabou, sem carregar o trabalho.",
+      "criterios": [
+        "Comando `/tarefa <descrição>` na conversa principal escreve a tarefa em `.maestro/tarefas/`, com fluxo, instruções e critério de pronto, e chama `maestro run`.",
+        "Quando um run termina, o próximo prompt da conversa recebe uma linha só: id, estado e caminho do relatório (dentro do orçamento de injeção do hook, sem Bun no hook).",
+        "A conversa principal lê o relatório só quando o dono pede ou quando o estado não é `ok`.",
+        "Desligar o despacho (`MAESTRO_OFF=1` ou configuração) volta ao fluxo de hoje, sem erro.",
+        "Teste cobre a criação da tarefa e o aviso de fim."
+      ],
+      "nao_conferido": ["leitura condicional do relatório", "desligar por configuração", "conteúdo do teste novo"],
+      "regressao_esperada": []
+    }
+  ]
+}
